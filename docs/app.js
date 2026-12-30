@@ -1,0 +1,392 @@
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id), E = window.Engine, DAY = 864e5;
+  const native = window.Native; // 只有 APK 內才有
+  const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
+  const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 儲存空間不可用時仍可計算 */ } };
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const svg = (p, c) => `<svg viewBox="0 0 24 24"${c ? ` class="${c}"` : ''}>${p}</svg>`;
+  const ICON = {
+    hist: svg('<path d="M4.5 8A9 9 0 1 1 3 12.5M1 9.5l3 3.2 3-3.2M12.5 7.5V13l3.5 2"/>'),
+    star: svg('<path d="M12 3l2.8 5.9 6.2.8-4.6 4.4 1.2 6.4L12 17.4l-5.6 3.1 1.2-6.4L3 9.7l6.2-.8z"/>'),
+    re: svg('<path d="M20 12a8 8 0 1 1-2.5-5.8M20 2.5V8h-5.5"/>'),
+    div: svg('<path d="M4 12h16"/><path d="M12 5v.01M12 19v.01" stroke-width="4.5"/>'),
+    mul: svg('<path d="M6 6l12 12M18 6L6 18"/>'), sub: svg('<path d="M4 12h16"/>'), add: svg('<path d="M4 12h16M12 4v16"/>'), eq: svg('<path d="M4 8.5h16M4 15.5h16"/>'),
+    swap: svg('<path d="M8 18V5M4.5 8.5L8 5l3.5 3.5M16 6v13M12.5 15.5L16 19l3.5-3.5"/>'),
+    calc: svg('<path d="M3 7h7M6.5 3.5v7M14 7h7M4 14.5l5 5M9 14.5l-5 5M14 15h7M14 19h7" stroke-width="2.2"/>'),
+    back: '<svg viewBox="0 0 28 22" class="bs"><path class="bg" d="M8 1h17a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8L1 11z"/><path class="x" d="M12.5 6.5l9 9m0-9l-9 9"/></svg>'
+  };
+  const TITLE = { calc: '萬能計算機', unit: '單位轉換器', cur: '貨幣轉換器' };
+
+  /* ---------- 狀態（每按一鍵就存，只保留一天） ---------- */
+  const now = Date.now();
+  let S = load('state', {});
+  if (!S.t || now - S.t > DAY) S = Object.assign(S, { s: '', c: 0, ans: null, fresh: false, live: 0, ret: null, uv: '', cv: '', ua: 0, ca: 0 });
+  S.page = S.page || 'calc';
+  if (!S.u || !UNITS[S.u[0]]) S.u = ['面積', 0, 2];
+  S.cc = S.cc || ['KRW', 'TWD'];
+  S.kind = S.kind == null ? 2 : S.kind;
+  let hist = load('hist', []).filter(h => now - h.t < DAY);
+  let fav = load('fav', []);
+  let busy = false, tried = 0;
+  const rates = load('rates2', { at: 0, c: {} });
+  const keep = () => { S.t = Date.now(); save('state', S); };
+  const saveHist = () => { hist = hist.filter(h => Date.now() - h.t < DAY).slice(0, 200); save('hist', hist); };
+
+  /* ---------- 共用元件 ---------- */
+  let tt;
+  function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 1800); }
+  function closeAll() {
+    const open = !$('shade').hidden;
+    $('shade').hidden = $('menu').hidden = $('sheet').hidden = true;
+    $('drawer').classList.remove('on');
+    return open;
+  }
+  function sheet(title) { closeAll(); $('shade').hidden = $('sheet').hidden = false; $('st').textContent = title; $('sc').textContent = $('sl').textContent = ''; $('sl').scrollTop = 0; }
+  function copy(t) {
+    if (!t) return toast('沒有可複製的內容');
+    t = t.replace(/−/g, '-');
+    const ok = () => toast('已複製 ' + t);
+    if (native) { native.copy(t); return ok(); }
+    navigator.clipboard ? navigator.clipboard.writeText(t).then(ok, () => toast('無法複製')) : toast('無法複製');
+  }
+  // 整數部分加千分位
+  const group = s => s.replace(/^(−?)(\d+)/, (m, a, b) => a + b.replace(/\B(?=(\d{3})+$)/g, ','));
+
+  // 按下當下就反應（不等 click），並支援多指快速連打
+  function bindKeys(box, fn) {
+    const held = new Map();
+    box.addEventListener('pointerdown', e => {
+      const b = e.target.closest('[data-k]');
+      if (!b || e.button > 0) return;
+      e.preventDefault();
+      b.classList.add('on');
+      const h = { b, t: Date.now() };
+      held.set(e.pointerId, h);
+      fn(b.dataset.k);
+      if (b.dataset.k === 'back') h.d = setTimeout(() => { h.i = setInterval(() => fn('back'), 60); }, 400);
+    });
+    const up = e => {
+      const h = held.get(e.pointerId);
+      if (!h) return;
+      held.delete(e.pointerId);
+      clearTimeout(h.d); clearInterval(h.i);
+      setTimeout(() => h.b.classList.remove('on'), Math.max(0, 70 - (Date.now() - h.t)));
+    };
+    addEventListener('pointerup', up);
+    addEventListener('pointercancel', up);
+    box.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b && e.detail === 0) fn(b.dataset.k); });
+  }
+  function pad(box, keys) {
+    for (const [k, face, cls, name] of keys) {
+      const b = el('button', 'key ' + (cls || '')), s = el('span');
+      b.dataset.k = k;
+      if (name) b.setAttribute('aria-label', name);
+      if (face[0] === '<') s.innerHTML = face; else s.textContent = face;
+      b.append(s); box.append(b);
+    }
+  }
+  const N = k => [k, k];
+  pad($('padc'), [['C', 'C', 'op', '清除'], ['()', '( )', 'op', '括號'], ['%', '%', 'op'], ['÷', ICON.div, 'op', '除'], N('7'), N('8'), N('9'), ['×', ICON.mul, 'op', '乘'], N('4'), N('5'), N('6'), ['−', ICON.sub, 'op', '減'], N('1'), N('2'), N('3'), ['+', ICON.add, 'op', '加'], N('0'), N('00'), N('.'), ['=', ICON.eq, 'op eq', '等於']]);
+  pad($('padv'), [N('7'), N('8'), N('9'), ['back', ICON.back, 'op', '刪除'], N('4'), N('5'), N('6'), ['swap', ICON.swap, 'op', '對調'], N('1'), N('2'), N('3'), ['calc', ICON.calc, 'op', '用計算機計算'], N('0'), N('00'), N('.'), ['C', 'C', 'op', '清除']]);
+
+  /* ---------- 計算機 ---------- */
+  let err = '';
+  function result() { try { const v = E.evaluate(S.s, S.ans); return v && E.fmt(v); } catch (e) { return null; } }
+
+  function drawCalc() {
+    const box = document.createDocumentFragment(), s = S.s, cur = el('span'); cur.id = 'cur';
+    // 找出需要加千分位逗號的位置
+    const comma = new Set(), re = /\d+(\.\d*)?(E[+-]\d+)?/g;
+    for (let m; (m = re.exec(s));) { const L = /^\d+/.exec(m[0])[0].length; for (let j = L - 3; j > 0; j -= 3) comma.add(m.index + j - 1); }
+    for (let i = 0; i <= s.length; i++) {
+      if (i === S.c) box.append(cur);
+      if (i < s.length) { const t = el('i', (/[\d.E]/.test(s[i]) ? '' : 'o') + (comma.has(i) ? ' c' : ''), s[i]); t.dataset.i = i; box.append(t); }
+    }
+    const x = $('expr');
+    x.textContent = ''; x.append(box);
+    x.className = s.length > 26 ? 's' : s.length > 11 ? 'm' : '';
+    if (S.c === s.length) $('scr').scrollTop = 1e6;
+    const r = $('res');
+    r.className = err ? 'er' : '';
+    r.textContent = err || (!S.fresh && E.isCalc(s) ? '= ' + group(result() || '') : '');
+    if (r.textContent === '= ') r.textContent = '';
+    $('ret').hidden = !S.ret;
+    if (S.ret) $('ret').textContent = '↩ 帶回' + TITLE[S.ret];
+  }
+
+  // 即時記憶：不必按 =，只要算式成立就寫入（同一條算式持續更新同一筆）
+  function remember() {
+    if (!E.isCalc(S.s)) return;
+    const r = result();
+    if (r == null) return;
+    let h = S.live && hist.find(x => x.id === S.live);
+    if (!h) { h = { id: Date.now() + Math.random() }; S.live = h.id; hist.unshift(h); }
+    h.e = E.trim(S.s); h.r = r; h.t = Date.now();
+    // 算式開頭若是上一題的答案，連同精確值一起記住
+    h.a = S.ans && h.e.startsWith(S.ans.s) ? S.ans : undefined;
+    saveHist();
+  }
+
+  function calcKey(k) {
+    err = '';
+    if (k === 'more') { $('ext').hidden = !$('ext').hidden; drawCalc(); return; }
+    if (k === 'C') { S.s = ''; S.c = 0; S.ans = null; S.live = 0; S.fresh = false; }
+    else if (k === '=') {
+      if (!S.s) return;
+      try {
+        const v = E.evaluate(S.s, S.ans);
+        if (!v) return;
+        if (E.isCalc(S.s)) {
+          remember();
+          const s = E.fmt(v);
+          S.s = s; S.ans = { s, n: String(v.n), d: String(v.d) }; S.live = 0;
+        }
+        S.c = S.s.length; S.fresh = true;
+      } catch (e) { err = e.message; }
+    } else {
+      // 剛按完 =：打數字就開新算式，打運算子就接著算
+      if (S.fresh && S.c === S.s.length && /^(\d+|\.|√|π)$/.test(k)) { S.s = ''; S.c = 0; S.ans = null; }
+      S.fresh = false;
+      const o = E.input(S.s, S.c, k);
+      S.s = o.s; S.c = o.c;
+      if (!S.s) { S.live = 0; S.ans = null; }
+      remember();
+    }
+    keep(); drawCalc();
+  }
+  bindKeys($('padc'), calcKey);
+  bindKeys($('tools'), calcKey);
+  bindKeys($('ext'), calcKey);
+
+  // 點算式移動游標
+  $('scr').addEventListener('click', e => {
+    let best = S.s.length, d = Infinity;
+    for (const t of $('expr').querySelectorAll('i')) {
+      const r = t.getBoundingClientRect(), dy = e.clientY < r.top ? r.top - e.clientY : e.clientY > r.bottom ? e.clientY - r.bottom : 0;
+      for (const [x, j] of [[r.left, 0], [r.right, 1]]) { const q = dy * 1000 + Math.abs(e.clientX - x); if (q < d) { d = q; best = +t.dataset.i + j; } }
+    }
+    S.c = best; keep(); drawCalc();
+  });
+  $('ret').onclick = () => {
+    const r = result();
+    if (r == null) return toast('請先完成算式');
+    const p = S.ret; S.ret = null;
+    S[p === 'unit' ? 'uv' : 'cv'] = r;
+    S.live = 0; show(p);
+  };
+
+  function showHist() {
+    saveHist(); sheet('計算記憶（保留一天）');
+    const L = $('sl');
+    if (!hist.length) return L.append(el('div', 'em', '還沒有記憶。輸入算式就會自動記下，不用按 =。'));
+    for (const h of hist) {
+      const row = el('div', 'h'), d = new Date(h.t), mid = el('div');
+      const a = el('button', 'he', h.e.replace(/\d+(\.\d*)?(E[+-]\d+)?/g, group)), b = el('button', 'hr', '= ' + group(h.r)), x = el('button', 'hx', '✕');
+      a.onclick = () => { S.s = h.e; S.c = h.e.length; S.ans = h.a || null; S.fresh = false; S.live = h.id; use(); };
+      b.onclick = () => {
+        const op = /[+−×÷^(√]$/.test(S.s.slice(0, S.c));
+        if (op) { const v = h.r[0] === '−' ? '(' + h.r + ')' : h.r; S.s = S.s.slice(0, S.c) + v + S.s.slice(S.c); S.c += v.length; S.fresh = false; remember(); }
+        else { S.s = h.r; S.c = h.r.length; S.ans = null; S.live = 0; S.fresh = true; }
+        use();
+      };
+      x.setAttribute('aria-label', '刪除這筆');
+      x.onclick = () => { hist = hist.filter(y => y !== h); saveHist(); showHist(); };
+      mid.append(a, b);
+      row.append(el('time', '', String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')), mid, x);
+      L.append(row);
+    }
+    function use() { err = ''; closeAll(); keep(); drawCalc(); }
+  }
+
+  /* ---------- 單位與貨幣 ---------- */
+  const isU = () => S.page === 'unit';
+  const KIND = ['現金買入', '即期買入', '現金賣出', '即期賣出'];
+  // 某幣別的台銀牌價；該欄沒報價時改用同方向的另一欄（例如韓圓只有現金）
+  function rate(c) {
+    if (c === 'TWD') return { v: 1 };
+    const x = rates.c[c];
+    if (!x) return null;
+    const r = x.r, k = S.kind, o = k ^ 1;
+    return r[k] ? { v: r[k], d: x.d } : r[o] ? { v: r[o], d: x.d, alt: KIND[o] } : null;
+  }
+  // 把 x（字串）從第 a 欄換到另一欄；回傳分數
+  function convert(x, a) {
+    const v = E.R(x);
+    if (isU()) {
+      const f = UNITS[S.u[0]][S.u[1 + a]], t = UNITS[S.u[0]][S.u[2 - a]];
+      return E.sub(E.div(E.mul(E.add(v, E.R(f[2] || '0')), E.R(f[1])), E.R(t[1])), E.R(t[2] || '0'));
+    }
+    const f = rate(S.cc[a]), t = rate(S.cc[1 - a]);
+    return f && t ? E.div(E.mul(v, E.R(String(f.v))), E.R(String(t.v))) : null;
+  }
+  // 貨幣：1 以上取兩位小數，太小則取 4 位有效數字
+  function money(v) {
+    const a = v.n < 0n ? -v.n : v.n;
+    if (a < v.d) return E.fmt(v, 4);
+    const c = (a * 200n + v.d) / (v.d * 2n);
+    return (v.n < 0n ? '−' : '') + (c / 100n) + (c % 100n ? '.' + String(c % 100n).padStart(2, '0').replace(/0$/, '') : '');
+  }
+  const out = v => (v ? (isU() ? E.fmt(v, 12) : money(v)) : '');
+
+  function drawConv() {
+    const u = isU(), val = u ? S.uv : S.cv, act = u ? S.ua : S.ca;
+    $('l0').textContent = u ? '從單位' : '從貨幣'; $('l1').textContent = u ? '到單位' : '到貨幣';
+    let other = '';
+    try { other = val ? out(convert(val, act)) : ''; } catch (e) { other = '超出範圍'; }
+    for (const i of [0, 1]) {
+      $('u' + i).textContent = u ? UNITS[S.u[0]][S.u[1 + i]][0] : CURRENCY[S.cc[i]] || S.cc[i];
+      const v = $('v' + i), t = group(i === act ? val : other);
+      v.textContent = t;
+      v.className = 'v' + (i === act ? ' on' : '') + (t.length > 13 ? ' s' : '');
+      if (i === act) { const c = el('span'); c.id = 'cur'; v.append(c); }
+    }
+    const n = $('note'); n.textContent = '';
+    if (u) {
+      const c = UNITS[S.u[0]], one = E.fmt(convert('1', 0), 8);
+      n.append(el('div', '', `* 1 ${c[S.u[1]][0]} = ${group(one)} ${c[S.u[2]][0]}`));
+      drawStar();
+    } else {
+      const one = convert('1', 0);
+      if (!one) n.append(el('div', '', busy ? '正在取得台銀匯率…' : '尚未取得台銀匯率，請連上網路後按右上角更新'));
+      else {
+        const rs = S.cc.map(rate), d = rs.map(x => x.d).filter(Boolean).sort()[0].split('-').map(Number);
+        const alt = rs.map((x, i) => x.alt && `${CURRENCY[S.cc[i]]}採${x.alt}`).filter(Boolean);
+        n.append(el('div', '', `台銀匯率 ${d[0]}年${d[1]}月${d[2]}日`));
+        n.append(el('div', '', `* 1 ${S.cc[0]} = ${group(E.fmt(one, 5))} ${S.cc[1]}${alt.length ? `（${alt.join('、')}）` : ''}`));
+      }
+    }
+  }
+  function drawKind() {
+    const k = $('kind'); k.textContent = '';
+    if (isU()) return;
+    [0, 2, 1, 3].forEach(i => { const b = el('button', S.kind === i ? 'on' : '', KIND[i]); b.onclick = () => { S.kind = i; keep(); drawKind(); drawConv(); }; k.append(b); });
+  }
+  function convKey(k) {
+    const u = isU(), f = u ? 'uv' : 'cv';
+    if (k === 'C') S[f] = '';
+    else if (k === 'swap') { if (u) S.u = [S.u[0], S.u[2], S.u[1]]; else S.cc = [S.cc[1], S.cc[0]]; }
+    else if (k === 'calc') {
+      if (S[f]) { S.s = S[f]; S.c = S.s.length; S.ans = null; S.live = 0; S.fresh = true; }
+      S.ret = S.page; return show('calc');
+    } else S[f] = E.input(S[f], S[f].length, k).s;
+    keep(); drawConv();
+  }
+  bindKeys($('padv'), convKey);
+  [0, 1].forEach(i => {
+    // 點另一格就改成反向換算，沿用目前顯示的數字
+    $('v' + i).onclick = () => {
+      const a = isU() ? 'ua' : 'ca', f = isU() ? 'uv' : 'cv';
+      if (S[a] === i) return;
+      try { S[f] = S[f] ? out(convert(S[f], S[a])) : ''; } catch (e) { S[f] = ''; }
+      S[a] = i; keep(); drawConv();
+    };
+    $('u' + i).onclick = () => (isU() ? pickUnit(i, S.u[0]) : pickCur(i));
+  });
+  function pickUnit(i, cat) {
+    const old = $('sc').scrollLeft;
+    sheet(i ? '到單位' : '從單位');
+    for (const c of Object.keys(UNITS)) { const b = el('button', c === cat ? 'on' : '', c); b.onclick = () => pickUnit(i, c); $('sc').append(b); }
+    $('sc').scrollLeft = old;
+    UNITS[cat].forEach((x, j) => {
+      const b = el('button', cat === S.u[0] && S.u[1 + i] === j ? 'on' : '', x[0]);
+      b.onclick = () => {
+        if (cat !== S.u[0]) { S.u = [cat, 0, 0]; S.u[1 + i] = j; S.u[2 - i] = j ? 0 : 1; }
+        else { if (S.u[2 - i] === j) S.u[2 - i] = S.u[1 + i]; S.u[1 + i] = j; }
+        closeAll(); keep(); drawConv();
+      };
+      $('sl').append(b);
+    });
+  }
+  function pickCur(i) {
+    sheet(i ? '到貨幣' : '從貨幣');
+    for (const c of Object.keys(CURRENCY)) {
+      const r = rate(c), b = el('button', S.cc[i] === c ? 'on' : '', `${CURRENCY[c]}　${c}`);
+      b.append(el('small', '', c === 'TWD' ? '' : r ? (r.alt ? r.alt + ' ' : '') + r.v : '—'));
+      b.onclick = () => { if (S.cc[1 - i] === c) S.cc[1 - i] = S.cc[i]; S.cc[i] = c; closeAll(); keep(); drawConv(); };
+      $('sl').append(b);
+    }
+  }
+  const same = f => f.join() === S.u.join();
+  function drawStar() { const s = $('act').firstElementChild; if (s) s.style.fill = fav.some(same) ? 'currentColor' : 'none'; }
+
+  /* ---------- 台銀匯率 ---------- */
+  // 每天更新一次：換日，或手上資料還不是今天的且距上次抓取超過 3 小時，才重新抓
+  const day = t => new Date(t + 288e5).toISOString().slice(0, 10);
+  function refresh(manual) {
+    const t = Date.now(), all = Object.keys(CURRENCY).filter(c => c !== 'TWD');
+    const full = all.every(c => rates.c[c]), today = full && all.every(c => rates.c[c].d === day(t));
+    if (busy || t - tried < (manual ? 5e3 : 6e4)) return;
+    if (!manual && full && (today || (day(rates.at) === day(t) && t - rates.at < 108e5))) return;
+    busy = true; tried = t;
+    const first = S.cc.filter(c => c !== 'TWD');
+    if (S.page === 'cur') drawConv();
+    Bot.fetchAll([...first, ...all.filter(c => !first.includes(c))], (c, x) => { rates.c[c] = x; if (S.page === 'cur' && S.cc.includes(c)) drawConv(); }).then(n => {
+      busy = false;
+      if (n) { if (n === all.length) rates.at = t; save('rates2', rates); }
+      if (manual) toast(n === all.length ? '台銀匯率已更新' : n ? '部分貨幣已更新，其餘稍後再試' : '更新失敗，請稍後再試');
+      if (S.page === 'cur') drawConv();
+    });
+  }
+
+  /* ---------- 頁面 ---------- */
+  function show(p) {
+    closeAll(); S.page = p;
+    if (p !== 'calc') S.ret = null;
+    $('title').textContent = TITLE[p];
+    $('calc').hidden = p !== 'calc'; $('conv').hidden = p === 'calc';
+    const a = $('act');
+    a.innerHTML = p === 'calc' ? ICON.hist : p === 'unit' ? ICON.star : ICON.re;
+    a.setAttribute('aria-label', p === 'calc' ? '計算記憶' : p === 'unit' ? '加入常用' : '更新匯率');
+    keep();
+    if (p === 'calc') drawCalc(); else { drawKind(); drawConv(); }
+    if (p === 'cur') refresh();
+  }
+  $('act').onclick = () => {
+    if (S.page === 'calc') return showHist();
+    if (S.page === 'cur') return refresh(true);
+    const had = fav.some(same);
+    fav = had ? fav.filter(f => !same(f)) : [S.u.slice(), ...fav];
+    save('fav', fav); drawStar(); toast(had ? '已移除常用' : '已加入常用，可從右上角 ⋮ 開啟');
+  };
+  $('nav').onclick = () => {
+    closeAll(); $('shade').hidden = false;
+    const d = $('drawer'); d.textContent = ''; d.append(el('b', '', '萬能計算機'));
+    for (const p of ['calc', 'unit', 'cur']) {
+      const b = el('button', S.page === p ? 'on' : '');
+      b.innerHTML = p === 'calc' ? ICON.calc : p === 'unit' ? ICON.swap : svg('<circle cx="12" cy="12" r="9"/><path d="M15 8.5c-1-1.3-5.5-1.5-5.5 1s5.5 1.5 5.5 4-4.7 2.5-6 .8M12 5.5v13"/>');
+      b.append(p === 'calc' ? '基礎計算機' : TITLE[p]); b.onclick = () => { S.ret = null; show(p); }; d.append(b);
+    }
+    d.classList.add('on');
+  };
+  $('more').onclick = () => {
+    closeAll(); $('shade').hidden = $('menu').hidden = false;
+    const m = $('menu'); m.textContent = '';
+    const item = (t, f) => { const b = el('button', '', t); b.onclick = () => { closeAll(); f(); }; m.append(b); };
+    if (S.page === 'calc') {
+      item('複製結果', () => copy(result()));
+      item('清除全部記憶', () => { hist = []; S.live = 0; saveHist(); keep(); toast('已清除記憶'); });
+    } else {
+      item('複製換算結果', () => copy($('v' + (1 - (isU() ? S.ua : S.ca))).textContent.replace(/,/g, '')));
+      if (isU()) for (const f of fav) item(`★ ${UNITS[f[0]][f[1]][0]} → ${UNITS[f[0]][f[2]][0]}`, () => { S.u = f.slice(); keep(); drawConv(); });
+    }
+  };
+  $('shade').onclick = $('sx').onclick = closeAll;
+  // Android 返回鍵
+  window.onBack = () => { if (closeAll()) return true; if (S.ret) { show(S.ret); return true; } if (S.page !== 'calc') { show('calc'); return true; } return false; };
+
+  // 實體鍵盤
+  const KEYS = { '*': '×', '/': '÷', '-': '−', Enter: '=', Backspace: 'back', Delete: 'C', c: 'C', '(': '()', ')': '()' };
+  addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Escape') return closeAll();
+    if (!$('shade').hidden || (e.key === 'Enter' && document.activeElement !== document.body)) return;
+    const k = KEYS[e.key] || e.key;
+    if (S.page === 'calc' ? /^(\d|[.+−×÷^%=C]|\(\)|back)$/.test(k) : /^(\d|[.C]|back)$/.test(k)) { e.preventDefault(); (S.page === 'calc' ? calcKey : convKey)(k); }
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { saveHist(); if (S.page === 'cur') refresh(); } });
+
+  show(S.page);
+  if (S.page !== 'cur') setTimeout(refresh, 800);
+  if (!native && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+})();

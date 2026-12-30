@@ -1,0 +1,17 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'tw.calculate.app'
+    compileSdk 34
+    defaultConfig { applicationId 'tw.calculate.app'; minSdk 26; targetSdk 34; versionCode 1; versionName '1.0' }
+    // 直接使用 docs/ 的網頁檔，網頁版與 APK 共用同一份程式
+    sourceSets.main.assets.srcDirs = ['../../docs']
+    androidResources { ignoreAssetsPattern '!*.apk:!sw.js:!.nojekyll:!manifest.webmanifest:!512.png:!512m.png' }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    lint { checkReleaseBuilds false }
+    // 簽章金鑰不進 repo，由環境變數指定
+    if (System.getenv('KEYSTORE')) {
+        signingConfigs { rel { storeFile file(System.getenv('KEYSTORE')); storePassword System.getenv('KEYSTORE_PASS'); keyAlias 'calc'; keyPassword System.getenv('KEYSTORE_PASS') } }
+        buildTypes.release.signingConfig signingConfigs.rel
+    }
+    buildTypes { release { minifyEnabled true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard.pro' } }
+}
