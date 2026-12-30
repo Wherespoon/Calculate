@@ -15,14 +15,14 @@
     swap: svg('<path d="M4.5 10a8 8 0 0 1 14-3.5M19 2.5v4.5h-4.5M19.5 14a8 8 0 0 1-14 3.5M5 21.5V17h4.5"/>'),
     calc: svg('<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7.5h7"/><path d="M9 12.5v.01M12 12.5v.01M15 12.5v.01M9 16.5v.01M12 16.5v.01M15 16.5v.01" stroke-width="2.4"/>', 't'),
     ruler: svg('<g transform="rotate(-45 12 12)"><rect x="2" y="8" width="20" height="8" rx="1.5"/><path d="M6 8v3M10 8v4M14 8v3M18 8v4"/></g>'),
-    back: '<svg viewBox="0 0 24 24" class="er"><g transform="rotate(-45 12 10.5)"><rect x="3.5" y="6.5" width="17" height="8.5" rx="2.2"/><path class="fl" d="M10.5 6.5h7.8a2.2 2.2 0 0 1 2.2 2.2v4.1a2.2 2.2 0 0 1-2.2 2.2h-7.8z"/></g><path d="M12.5 21H21"/></svg>'
+    back: '<svg viewBox="0 0 24 24" class="er"><path d="M9 5h10.5A1.5 1.5 0 0 1 21 6.5v11a1.5 1.5 0 0 1-1.5 1.5H9l-6-7zM11.5 9.5l5 5M16.5 9.5l-5 5"/></svg>'
   };
   const TITLE = { calc: '計算器', unit: '單位換算', cur: '貨幣換算' };
 
   /* ---------- 狀態（每按一鍵就存，只保留一天） ---------- */
   const now = Date.now();
   let S = load('state', {});
-  if (!S.t || now - S.t > DAY) S = Object.assign(S, { s: '', c: 0, ans: null, fresh: false, live: 0, ret: null, un: [], uv: '', cv: '', ua: 0, ca: 0 });
+  if (!S.t || now - S.t > DAY) S = Object.assign(S, { s: '', c: 0, ans: null, fresh: false, live: 0, un: [], uv: '', cv: '', ua: 0, ca: 0 });
   S.page = S.page || 'calc';
   S.un = S.un || [];
   if (!S.u || !UNITS[S.u[0]]) S.u = ['面積', 0, 2];
@@ -106,6 +106,7 @@
     for (let m; (m = re.exec(s));) { const L = /^\d+/.exec(m[0])[0].length; for (let j = L - 3; j > 0; j -= 3) comma.add(m.index + j - 1); }
     for (let i = 0; i <= s.length; i++) {
       if (i === S.c) box.append(cur);
+      if (i && /[+−×÷^]/.test(s[i]) && /[\d.)%π]/.test(s[i - 1])) box.append(el('wbr'));
       if (i < s.length) { const t = el('i', (/[\d.E]/.test(s[i]) ? '' : 'o') + (comma.has(i) ? ' c' : ''), s[i]); t.dataset.i = i; box.append(t); }
     }
     const x = $('expr');
@@ -116,14 +117,13 @@
     r.className = err ? 'er' : '';
     r.textContent = err || (!S.fresh && E.isCalc(s) ? '= ' + group(result() || '') : '');
     if (r.textContent === '= ') r.textContent = '';
-    const w = r.textContent.replace(/[,.]/g, '').length;
-    if (!err) r.className = w > 20 ? 'l2' : w > 14 ? 'l1' : '';
+    const w = r.textContent.length - (r.textContent.match(/[,.]/g) || []).length * 0.55;
+    if (!err) r.className = w > 18.5 ? 'l2' : w > 14 ? 'l1' : '';
     const pv = hist.find(h => h.id !== S.live), P = $('pv');
     P.disabled = !hist.length;
     P.children[1].textContent = pv ? pretty(pv.e) : ''; P.children[2].textContent = pv ? '= ' + group(pv.r) : '';
+    P.className = P.textContent.length > 30 ? 's' : '';
     $('undo').disabled = !S.un.length;
-    $('ret').hidden = !S.ret;
-    if (S.ret) $('ret').textContent = '↩ 帶回' + TITLE[S.ret];
   }
 
   // 即時記憶：不必按 =，只要算式成立就寫入（同一條算式持續更新同一筆）
@@ -188,15 +188,9 @@
     }
     S.c = best; keep(); drawCalc();
   });
-  $('ret').onclick = () => {
-    const r = result();
-    if (r == null) return toast('請先完成算式');
-    const p = S.ret; S.ret = null;
-    S[p === 'unit' ? 'uv' : 'cv'] = r;
-    S.live = 0; show(p);
-  };
 
-  const pretty = e => e.replace(/\d+(\.\d*)?(E[+-]\d+)?/g, group);
+  // 加千分位；並只允許在運算子前換行，數字不會被切斷
+  const pretty = e => e.replace(/\d+(\.\d*)?(E[+-]\d+)?/g, group).replace(/([\d.)%π])([+−×÷^])/g, '$1\u200b$2');
   const clock = t => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
   // 把某條舊算式放回輸入區；原紀錄不動，之後的修改會另記一筆
   function recall(h) { push(grab()); S.s = h.e; S.c = h.e.length; S.ans = h.a || null; S.fresh = false; S.live = 0; err = ''; closeAll(); keep(); drawCalc(); }
@@ -210,7 +204,8 @@
     let cur;
     for (const h of hist.slice().reverse()) {
       const b = el('button', h === pick ? 'on' : '');
-      b.append(el('time', '', clock(h.t)), el('span', '', pretty(h.e)), el('b', '', '= ' + group(h.r)));
+      const d = el('div'); d.append(el('span', '', pretty(h.e)), el('b', h.r.length > 14 ? 's' : '', '=\u00a0' + group(h.r)));
+      b.append(el('time', '', clock(h.t)), d);
       if (h === pick) cur = b;
       b.onclick = () => { cur.className = ''; cur = b; b.className = 'on'; pick = h; };
       L.append(b);
@@ -314,7 +309,7 @@
     else if (k === 'swap') { if (u) S.u = [S.u[0], S.u[2], S.u[1]]; else S.cc = [S.cc[1], S.cc[0]]; }
     else if (k === 'calc') {
       if (S[f]) { push(grab()); S.s = S[f]; S.c = S.s.length; S.ans = null; S.live = 0; S.fresh = true; }
-      S.ret = S.page; return show('calc');
+      return show('calc');
     } else S[f] = E.input(S[f], S[f].length, k).s;
     keep(); drawConv();
   }
@@ -378,7 +373,6 @@
   /* ---------- 頁面 ---------- */
   function show(p) {
     closeAll(); S.page = p;
-    if (p !== 'calc') S.ret = null;
     $('title').textContent = TITLE[p];
     $('calc').hidden = p !== 'calc'; $('conv').hidden = p === 'calc';
     const a = $('act');
@@ -401,7 +395,7 @@
     for (const p of ['calc', 'unit', 'cur']) {
       const b = el('button', S.page === p ? 'on' : '');
       b.innerHTML = p === 'calc' ? ICON.calc : p === 'unit' ? ICON.ruler : svg('<circle cx="12" cy="12" r="9"/><path d="M15 8.5c-1-1.3-5.5-1.5-5.5 1s5.5 1.5 5.5 4-4.7 2.5-6 .8M12 5.5v13"/>');
-      b.append(p === 'calc' ? '基礎計算' : TITLE[p]); b.onclick = () => { S.ret = null; show(p); }; d.append(b);
+      b.append(p === 'calc' ? '基礎計算' : TITLE[p]); b.onclick = () => show(p); d.append(b);
     }
     d.classList.add('on');
   };
@@ -419,7 +413,7 @@
   };
   $('shade').onclick = $('sx').onclick = closeAll;
   // Android 返回鍵
-  window.onBack = () => { if (closeAll()) return true; if (S.ret) { show(S.ret); return true; } if (S.page !== 'calc') { show('calc'); return true; } return false; };
+  window.onBack = () => { if (closeAll()) return true; if (S.page !== 'calc') { show('calc'); return true; } return false; };
 
   // 實體鍵盤
   const KEYS = { '*': '×', '/': '÷', '-': '−', Enter: '=', Backspace: 'back', Delete: 'C', c: 'C', '(': '()', ')': '()' };
