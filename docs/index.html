@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>萬能計算機</title>
+<title>計算器</title>
 <meta name="theme-color" content="#005dab">
 <meta name="robots" content="noindex">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="萬能計算機">
+<meta name="apple-mobile-web-app-title" content="計算器">
 <meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/192.png">
@@ -19,22 +19,23 @@
 <body>
 <div id="app">
   <header>
-    <button id="nav" class="ib" aria-label="選單"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+    <button id="nav" class="ib" aria-label="選單"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h16"/></svg></button>
     <h1 id="title"></h1>
     <button id="act" class="ib"></button>
-    <button id="more" class="ib" aria-label="更多"><svg viewBox="0 0 24 24" class="f"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
+    <button id="more" class="ib" aria-label="更多"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M8 12v.01M12 12v.01M16 12v.01" stroke-width="2.8"/></svg></button>
   </header>
 
   <main id="calc">
     <section id="disp">
+      <button id="pv" aria-label="之前的算式"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-6.5 6.5M10 20H4v-6M4 20l6.5-6.5"/></svg><span></span><b></b></button>
       <button id="ret" hidden></button>
       <div id="scr"><div id="expr"></div></div>
       <div id="res" aria-live="polite"></div>
       <div id="tools">
-        <button data-k="more" aria-label="更多按鍵"><svg viewBox="0 0 24 24" class="f"><circle cx="4.5" cy="12" r="2.4"/><circle cx="12" cy="12" r="2.4"/><circle cx="19.5" cy="12" r="2.4"/></svg></button>
-        <button data-k="^" aria-label="次方"><svg viewBox="0 0 24 24"><path d="M6 17l6-10 6 10"/></svg></button>
-        <span></span>
-        <button data-k="back" aria-label="刪除"><svg viewBox="0 0 28 22" class="bs"><path class="bg" d="M8 1h17a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8L1 11z"/><path class="x" d="M12.5 6.5l9 9m0-9l-9 9"/></svg></button>
+        <button data-k="more" aria-label="更多按鍵"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><path d="M16.75 13.5V20M13.5 16.75H20"/></svg></button>
+        <button data-k="^" aria-label="次方"><span class="xy">x<sup>y</sup></span></button>
+        <button data-k="undo" id="undo" aria-label="復原"><svg viewBox="0 0 24 24"><path d="M8 5L3.5 9.5 8 14M4 9.5h11a5 5 0 0 1 0 10H9"/></svg></button>
+        <button data-k="back" aria-label="刪除"><svg viewBox="0 0 24 24" class="er"><g transform="rotate(-45 12 10.5)"><rect x="3.5" y="6.5" width="17" height="8.5" rx="2.2"/><path class="fl" d="M10.5 6.5h7.8a2.2 2.2 0 0 1 2.2 2.2v4.1a2.2 2.2 0 0 1-2.2 2.2h-7.8z"/></g><path d="M12.5 21H21"/></svg></button>
       </div>
       <div id="ext" hidden><button data-k="√">√</button><button data-k="π">π</button><button data-k="^2">x²</button><button data-k="^−1">1/x</button></div>
     </section>
@@ -58,6 +59,7 @@
 <nav id="drawer"></nav>
 <div id="menu" hidden></div>
 <div id="sheet" hidden><div id="sh"><b id="st"></b><button id="sx" aria-label="關閉">✕</button></div><div id="sc"></div><div id="sl"></div></div>
+<div id="big" hidden><div id="bh">之前的算式<button id="bx" aria-label="關閉">✕</button></div><div id="bl"></div><div id="bb"><button id="bc">取消</button><button id="bo">回推到這一行</button></div></div>
 <div id="toast"></div>
 <script src="engine.js"></script>
 <script src="bot.js"></script>

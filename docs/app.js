@@ -7,22 +7,24 @@
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
   const svg = (p, c) => `<svg viewBox="0 0 24 24"${c ? ` class="${c}"` : ''}>${p}</svg>`;
   const ICON = {
-    hist: svg('<path d="M4.5 8A9 9 0 1 1 3 12.5M1 9.5l3 3.2 3-3.2M12.5 7.5V13l3.5 2"/>'),
-    star: svg('<path d="M12 3l2.8 5.9 6.2.8-4.6 4.4 1.2 6.4L12 17.4l-5.6 3.1 1.2-6.4L3 9.7l6.2-.8z"/>'),
-    re: svg('<path d="M20 12a8 8 0 1 1-2.5-5.8M20 2.5V8h-5.5"/>'),
+    hist: svg('<path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2zM9.5 8.5h5M9.5 12.5h5"/>'),
+    star: svg('<path d="M7 4h10v16l-5-4-5 4z"/>'),
+    re: svg('<path d="M12 4v10M7.5 10l4.5 4.5 4.5-4.5M5 19.5h14"/>'),
     div: svg('<path d="M4 12h16"/><path d="M12 5v.01M12 19v.01" stroke-width="4.5"/>'),
     mul: svg('<path d="M6 6l12 12M18 6L6 18"/>'), sub: svg('<path d="M4 12h16"/>'), add: svg('<path d="M4 12h16M12 4v16"/>'), eq: svg('<path d="M4 8.5h16M4 15.5h16"/>'),
-    swap: svg('<path d="M8 18V5M4.5 8.5L8 5l3.5 3.5M16 6v13M12.5 15.5L16 19l3.5-3.5"/>'),
-    calc: svg('<path d="M3 7h7M6.5 3.5v7M14 7h7M4 14.5l5 5M9 14.5l-5 5M14 15h7M14 19h7" stroke-width="2.2"/>'),
-    back: '<svg viewBox="0 0 28 22" class="bs"><path class="bg" d="M8 1h17a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8L1 11z"/><path class="x" d="M12.5 6.5l9 9m0-9l-9 9"/></svg>'
+    swap: svg('<path d="M4.5 10a8 8 0 0 1 14-3.5M19 2.5v4.5h-4.5M19.5 14a8 8 0 0 1-14 3.5M5 21.5V17h4.5"/>'),
+    calc: svg('<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7.5h7"/><path d="M9 12.5v.01M12 12.5v.01M15 12.5v.01M9 16.5v.01M12 16.5v.01M15 16.5v.01" stroke-width="2.4"/>', 't'),
+    ruler: svg('<g transform="rotate(-45 12 12)"><rect x="2" y="8" width="20" height="8" rx="1.5"/><path d="M6 8v3M10 8v4M14 8v3M18 8v4"/></g>'),
+    back: '<svg viewBox="0 0 24 24" class="er"><g transform="rotate(-45 12 10.5)"><rect x="3.5" y="6.5" width="17" height="8.5" rx="2.2"/><path class="fl" d="M10.5 6.5h7.8a2.2 2.2 0 0 1 2.2 2.2v4.1a2.2 2.2 0 0 1-2.2 2.2h-7.8z"/></g><path d="M12.5 21H21"/></svg>'
   };
-  const TITLE = { calc: '萬能計算機', unit: '單位轉換器', cur: '貨幣轉換器' };
+  const TITLE = { calc: '計算器', unit: '單位換算', cur: '貨幣換算' };
 
   /* ---------- 狀態（每按一鍵就存，只保留一天） ---------- */
   const now = Date.now();
   let S = load('state', {});
-  if (!S.t || now - S.t > DAY) S = Object.assign(S, { s: '', c: 0, ans: null, fresh: false, live: 0, ret: null, uv: '', cv: '', ua: 0, ca: 0 });
+  if (!S.t || now - S.t > DAY) S = Object.assign(S, { s: '', c: 0, ans: null, fresh: false, live: 0, ret: null, un: [], uv: '', cv: '', ua: 0, ca: 0 });
   S.page = S.page || 'calc';
+  S.un = S.un || [];
   if (!S.u || !UNITS[S.u[0]]) S.u = ['面積', 0, 2];
   S.cc = S.cc || ['KRW', 'TWD'];
   S.kind = S.kind == null ? 2 : S.kind;
@@ -38,7 +40,7 @@
   function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 1800); }
   function closeAll() {
     const open = !$('shade').hidden;
-    $('shade').hidden = $('menu').hidden = $('sheet').hidden = true;
+    $('shade').hidden = $('menu').hidden = $('sheet').hidden = $('big').hidden = true;
     $('drawer').classList.remove('on');
     return open;
   }
@@ -92,6 +94,9 @@
 
   /* ---------- 計算機 ---------- */
   let err = '';
+  // 復原：每次改動前先記下當時狀態（最多 50 步）
+  const grab = () => ({ s: S.s, c: S.c, ans: S.ans, fresh: S.fresh, live: S.live });
+  const push = o => { S.un.push(o); if (S.un.length > 50) S.un.shift(); };
   function result() { try { const v = E.evaluate(S.s, S.ans); return v && E.fmt(v); } catch (e) { return null; } }
 
   function drawCalc() {
@@ -111,6 +116,12 @@
     r.className = err ? 'er' : '';
     r.textContent = err || (!S.fresh && E.isCalc(s) ? '= ' + group(result() || '') : '');
     if (r.textContent === '= ') r.textContent = '';
+    const w = r.textContent.replace(/[,.]/g, '').length;
+    if (!err) r.className = w > 20 ? 'l2' : w > 14 ? 'l1' : '';
+    const pv = hist.find(h => h.id !== S.live), P = $('pv');
+    P.disabled = !hist.length;
+    P.children[1].textContent = pv ? pretty(pv.e) : ''; P.children[2].textContent = pv ? '= ' + group(pv.r) : '';
+    $('undo').disabled = !S.un.length;
     $('ret').hidden = !S.ret;
     if (S.ret) $('ret').textContent = '↩ 帶回' + TITLE[S.ret];
   }
@@ -121,6 +132,8 @@
     const r = result();
     if (r == null) return;
     let h = S.live && hist.find(x => x.id === S.live);
+    // 回推出來、還沒修改的舊算式不重複記
+    if (!h && hist.some(x => x.e === E.trim(S.s) && x.r === r)) return;
     if (!h) { h = { id: Date.now() + Math.random() }; S.live = h.id; hist.unshift(h); }
     h.e = E.trim(S.s); h.r = r; h.t = Date.now();
     // 算式開頭若是上一題的答案，連同精確值一起記住
@@ -130,6 +143,12 @@
 
   function calcKey(k) {
     err = '';
+    if (k === 'undo') {
+      const o = S.un.pop();
+      if (o) { Object.assign(S, o); if (S.live) remember(); keep(); }
+      return drawCalc();
+    }
+    const old = grab();
     if (k === 'more') { $('ext').hidden = !$('ext').hidden; drawCalc(); return; }
     if (k === 'C') { S.s = ''; S.c = 0; S.ans = null; S.live = 0; S.fresh = false; }
     else if (k === '=') {
@@ -153,6 +172,7 @@
       if (!S.s) { S.live = 0; S.ans = null; }
       remember();
     }
+    if (old.s !== S.s) push(old);
     keep(); drawCalc();
   }
   bindKeys($('padc'), calcKey);
@@ -176,24 +196,50 @@
     S.live = 0; show(p);
   };
 
+  const pretty = e => e.replace(/\d+(\.\d*)?(E[+-]\d+)?/g, group);
+  const clock = t => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  // 把某條舊算式放回輸入區；原紀錄不動，之後的修改會另記一筆
+  function recall(h) { push(grab()); S.s = h.e; S.c = h.e.length; S.ans = h.a || null; S.fresh = false; S.live = 0; err = ''; closeAll(); keep(); drawCalc(); }
+  let pick = null;
+  function showBig() {
+    saveHist(); closeAll();
+    if (!hist.length) return drawCalc();
+    $('shade').hidden = $('big').hidden = false;
+    const L = $('bl'); L.textContent = '';
+    pick = hist.find(h => h.id !== S.live) || hist[0];
+    let cur;
+    for (const h of hist.slice().reverse()) {
+      const b = el('button', h === pick ? 'on' : '');
+      b.append(el('time', '', clock(h.t)), el('span', '', pretty(h.e)), el('b', '', '= ' + group(h.r)));
+      if (h === pick) cur = b;
+      b.onclick = () => { cur.className = ''; cur = b; b.className = 'on'; pick = h; };
+      L.append(b);
+    }
+    L.scrollTop = 1e6;
+  }
+  $('pv').onclick = showBig;
+  $('bc').onclick = $('bx').onclick = closeAll;
+  $('bo').onclick = () => recall(pick);
+
   function showHist() {
     saveHist(); sheet('計算記憶（保留一天）');
     const L = $('sl');
     if (!hist.length) return L.append(el('div', 'em', '還沒有記憶。輸入算式就會自動記下，不用按 =。'));
     for (const h of hist) {
-      const row = el('div', 'h'), d = new Date(h.t), mid = el('div');
-      const a = el('button', 'he', h.e.replace(/\d+(\.\d*)?(E[+-]\d+)?/g, group)), b = el('button', 'hr', '= ' + group(h.r)), x = el('button', 'hx', '✕');
-      a.onclick = () => { S.s = h.e; S.c = h.e.length; S.ans = h.a || null; S.fresh = false; S.live = h.id; use(); };
+      const row = el('div', 'h'), mid = el('div');
+      const a = el('button', 'he', pretty(h.e)), b = el('button', 'hr', '= ' + group(h.r)), x = el('button', 'hx', '✕');
+      a.onclick = () => recall(h);
       b.onclick = () => {
+        push(grab());
         const op = /[+−×÷^(√]$/.test(S.s.slice(0, S.c));
         if (op) { const v = h.r[0] === '−' ? '(' + h.r + ')' : h.r; S.s = S.s.slice(0, S.c) + v + S.s.slice(S.c); S.c += v.length; S.fresh = false; remember(); }
         else { S.s = h.r; S.c = h.r.length; S.ans = null; S.live = 0; S.fresh = true; }
         use();
       };
       x.setAttribute('aria-label', '刪除這筆');
-      x.onclick = () => { hist = hist.filter(y => y !== h); saveHist(); showHist(); };
+      x.onclick = () => { hist = hist.filter(y => y !== h); saveHist(); showHist(); drawCalc(); };
       mid.append(a, b);
-      row.append(el('time', '', String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')), mid, x);
+      row.append(el('time', '', clock(h.t)), mid, x);
       L.append(row);
     }
     function use() { err = ''; closeAll(); keep(); drawCalc(); }
@@ -267,7 +313,7 @@
     if (k === 'C') S[f] = '';
     else if (k === 'swap') { if (u) S.u = [S.u[0], S.u[2], S.u[1]]; else S.cc = [S.cc[1], S.cc[0]]; }
     else if (k === 'calc') {
-      if (S[f]) { S.s = S[f]; S.c = S.s.length; S.ans = null; S.live = 0; S.fresh = true; }
+      if (S[f]) { push(grab()); S.s = S[f]; S.c = S.s.length; S.ans = null; S.live = 0; S.fresh = true; }
       S.ret = S.page; return show('calc');
     } else S[f] = E.input(S[f], S[f].length, k).s;
     keep(); drawConv();
@@ -347,15 +393,15 @@
     if (S.page === 'cur') return refresh(true);
     const had = fav.some(same);
     fav = had ? fav.filter(f => !same(f)) : [S.u.slice(), ...fav];
-    save('fav', fav); drawStar(); toast(had ? '已移除常用' : '已加入常用，可從右上角 ⋮ 開啟');
+    save('fav', fav); drawStar(); toast(had ? '已移除常用' : '已加入常用，可從右上角選單開啟');
   };
   $('nav').onclick = () => {
     closeAll(); $('shade').hidden = false;
-    const d = $('drawer'); d.textContent = ''; d.append(el('b', '', '萬能計算機'));
+    const d = $('drawer'); d.textContent = ''; d.append(el('b', '', '計算器'));
     for (const p of ['calc', 'unit', 'cur']) {
       const b = el('button', S.page === p ? 'on' : '');
-      b.innerHTML = p === 'calc' ? ICON.calc : p === 'unit' ? ICON.swap : svg('<circle cx="12" cy="12" r="9"/><path d="M15 8.5c-1-1.3-5.5-1.5-5.5 1s5.5 1.5 5.5 4-4.7 2.5-6 .8M12 5.5v13"/>');
-      b.append(p === 'calc' ? '基礎計算機' : TITLE[p]); b.onclick = () => { S.ret = null; show(p); }; d.append(b);
+      b.innerHTML = p === 'calc' ? ICON.calc : p === 'unit' ? ICON.ruler : svg('<circle cx="12" cy="12" r="9"/><path d="M15 8.5c-1-1.3-5.5-1.5-5.5 1s5.5 1.5 5.5 4-4.7 2.5-6 .8M12 5.5v13"/>');
+      b.append(p === 'calc' ? '基礎計算' : TITLE[p]); b.onclick = () => { S.ret = null; show(p); }; d.append(b);
     }
     d.classList.add('on');
   };
@@ -365,10 +411,10 @@
     const item = (t, f) => { const b = el('button', '', t); b.onclick = () => { closeAll(); f(); }; m.append(b); };
     if (S.page === 'calc') {
       item('複製結果', () => copy(result()));
-      item('清除全部記憶', () => { hist = []; S.live = 0; saveHist(); keep(); toast('已清除記憶'); });
+      item('清除全部記憶', () => { hist = []; S.live = 0; S.un = []; saveHist(); keep(); drawCalc(); toast('已清除記憶'); });
     } else {
       item('複製換算結果', () => copy($('v' + (1 - (isU() ? S.ua : S.ca))).textContent.replace(/,/g, '')));
-      if (isU()) for (const f of fav) item(`★ ${UNITS[f[0]][f[1]][0]} → ${UNITS[f[0]][f[2]][0]}`, () => { S.u = f.slice(); keep(); drawConv(); });
+      if (isU()) for (const f of fav) item(`常用：${UNITS[f[0]][f[1]][0]} → ${UNITS[f[0]][f[2]][0]}`, () => { S.u = f.slice(); keep(); drawConv(); });
     }
   };
   $('shade').onclick = $('sx').onclick = closeAll;

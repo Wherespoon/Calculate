@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">萬能計算機</string>
+    <string name="app_name">計算器</string>
     <style name="App" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
         <item name="android:statusBarColor">#005dab</item>
