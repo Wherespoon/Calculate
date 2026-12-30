@@ -122,7 +122,12 @@
     const pv = hist.find(h => h.id !== S.live), P = $('pv');
     P.disabled = !hist.length;
     P.children[1].textContent = pv ? pretty(pv.e) : ''; P.children[2].textContent = pv ? '= ' + group(pv.r) : '';
-    P.className = P.textContent.length > 30 ? 's' : '';
+    if (P.dataset.t !== P.textContent) {
+      P.dataset.t = P.textContent;
+      P.style.fontSize = '';
+      const need = P.children[1].scrollWidth + P.children[2].offsetWidth + 8, room = P.clientWidth - 62;
+      if (need > room) P.style.fontSize = Math.max(12, 18 * room / need) + 'px';
+    }
     $('undo').disabled = !S.un.length;
   }
 
@@ -195,6 +200,17 @@
   // 把某條舊算式放回輸入區；原紀錄不動，之後的修改會另記一筆
   function recall(h) { push(grab()); S.s = h.e; S.c = h.e.length; S.ans = h.a || null; S.fresh = false; S.live = 0; err = ''; closeAll(); keep(); drawCalc(); }
   let pick = null;
+  // 字太長先縮小：整條能塞進一行就一行，否則算式、結果各一行；小於 min 才換行
+  function fit(boxes, base, min, gap) {
+    const m = boxes.map(d => [d.clientWidth, d.querySelector('span').offsetWidth, d.querySelector('b').offsetWidth]);
+    boxes.forEach((d, i) => {
+      const [w, a, b] = m[i], one = (w - gap - 1) / (a + b) * base, two = x => Math.max(min, Math.min(base, (w - 1) / x * base)) + 'px';
+      const f = d.querySelector('span').style, g = d.querySelector('b').style;
+      if (one >= min) f.fontSize = g.fontSize = Math.min(base, one) + 'px';
+      else { f.fontSize = two(a); g.fontSize = two(b); }
+      f.whiteSpace = 'normal'; f.maxWidth = '100%';
+    });
+  }
   function showBig() {
     saveHist(); closeAll();
     if (!hist.length) return drawCalc();
@@ -204,12 +220,13 @@
     let cur;
     for (const h of hist.slice().reverse()) {
       const b = el('button', h === pick ? 'on' : '');
-      const d = el('div'); d.append(el('span', '', pretty(h.e)), el('b', h.r.length > 14 ? 's' : '', '=\u00a0' + group(h.r)));
+      const d = el('div'); d.append(el('span', '', pretty(h.e)), el('b', '', '=\u00a0' + group(h.r)));
       b.append(el('time', '', clock(h.t)), d);
       if (h === pick) cur = b;
       b.onclick = () => { cur.className = ''; cur = b; b.className = 'on'; pick = h; };
       L.append(b);
     }
+    fit([...L.querySelectorAll('div')], 19, 13, 8);
     L.scrollTop = 1e6;
   }
   $('pv').onclick = showBig;

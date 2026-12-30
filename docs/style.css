@@ -27,7 +27,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:6px 6px calc
 #pv{flex:none;height:38px;display:flex;align-items:center;gap:8px;padding:0 14px;border-bottom:1px dashed #d5dce4;color:#717d8b;font-size:18px;white-space:nowrap;font-variant-numeric:tabular-nums}
 #pv svg{width:17px;height:17px;flex:none}
 #pv span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:right}
-#pv b{font-weight:600}#pv.s{font-size:15px}
+#pv b{font-weight:600}
 #pv:disabled{opacity:.35}#pv:active{background:#eef2f6}
 #undo:disabled{opacity:.3}
 #tools{flex:none;display:grid;grid-template-columns:repeat(4,1fr);height:52px;color:var(--b)}
@@ -101,10 +101,10 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:6px 6px calc
 #bl button{flex:none;display:flex;align-items:center;gap:8px;min-height:48px;padding:8px 14px;border-bottom:1px solid #edf0f3;color:#717d8b;font-size:19px;text-align:right;font-variant-numeric:tabular-nums}
 #bl time{font-size:13px;flex:none}
 #bl div{flex:1;min-width:0;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:2px 8px}
-#bl span,#bl b{max-width:100%;overflow-wrap:break-word}
+#bl span,#bl b{overflow-wrap:break-word;white-space:nowrap}
 #bl b{font-weight:600}
-#bl .on{background:#e3eef8;color:var(--tx);font-size:23px;min-height:60px}
-#bl .on b{color:var(--b)}#bl b.s{font-size:18px}
+#bl .on{background:#e3eef8;color:var(--tx)}
+#bl .on b{color:var(--b)}
 #bb{flex:none;display:flex;gap:10px;padding:10px 12px;border-top:1px solid #dde2e8}
 #bb button{flex:1;height:48px;border-radius:9px;font-weight:700;background:#dfe4ea;color:var(--b)}
 #bb #bo{flex:1.7;background:var(--b);color:#fff}
