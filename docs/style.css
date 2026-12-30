@@ -1,13 +1,14 @@
-:root{--b:#005dab;--bd:#00407a;--bg:#e9edf2;--ln:#c9d1da;--tx:#111820;--top:env(safe-area-inset-top,0px);--bot:env(safe-area-inset-bottom,0px)}
+:root{--b:#005dab;--bd:#00407a;--bg:#e9edf2;--ln:#c9d1da;--tx:#111820;--top:env(safe-area-inset-top,0px);--gap:0px;--bot:max(0px,env(safe-area-inset-bottom,0px) - var(--gap))}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:var(--bg)}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:var(--b) linear-gradient(var(--b) 50%,var(--bg) 50%)}
+@media(min-width:521px){html,body{background:var(--bg)}}
 body{font:400 17px/1.35 -apple-system,"PingFang TC","Noto Sans CJK TC","Noto Sans TC",Roboto,"Microsoft JhengHei",sans-serif;color:var(--tx);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
 svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;display:block}
 svg.f{fill:currentColor;stroke:none}
-#app{position:fixed;top:0;left:0;right:0;height:100%;max-width:520px;margin:0 auto;display:flex;flex-direction:column}
-@media(display-mode:standalone){#app{height:100vh}}
+/* 只用 top/bottom 貼齊實際可視範圍；iOS 主畫面模式的 100vh 會比可視範圍高，底部會被切 */
+#app{position:fixed;top:0;left:0;right:0;bottom:0;background:var(--bg);max-width:520px;margin:0 auto;display:flex;flex-direction:column}
 header{flex:none;background:var(--b);color:#fff;padding:var(--top) 4px 0;height:calc(56px + var(--top));display:flex;align-items:center}
 .ib{width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:24px}
 .ib:active{background:#ffffff30}

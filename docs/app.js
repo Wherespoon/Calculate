@@ -443,6 +443,14 @@
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { saveHist(); if (S.page === 'cur') refresh(); } });
 
+  // iOS 主畫面模式若底部有一截不在可視範圍內，就不必再預留 Home 橫條的空間
+  function inset() {
+    const top = parseFloat(getComputedStyle(document.querySelector('header')).paddingTop);
+    const gap = navigator.standalone && top > 0 && innerHeight > innerWidth ? Math.max(0, screen.height - innerHeight) : 0;
+    document.documentElement.style.setProperty('--gap', gap + 'px');
+  }
+  inset(); addEventListener('resize', inset);
+
   show(S.page);
   if (S.page !== 'cur') setTimeout(refresh, 800);
   if (!native && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
