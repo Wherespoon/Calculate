@@ -21,3 +21,9 @@ test('台銀匯率取最新一天、缺值為 0', () => {
   assert.deepStrictEqual(Bot.parse([{ date: '2026-12-30', cash_buy: 0.02, cash_sell: 0.024, spot_buy: -99, spot_sell: -99 }, { date: '2026-12-29', cash_buy: 1, cash_sell: 1, spot_buy: 1, spot_sell: 1 }]), { d: '2026-12-30', r: [0.02, 0, 0.024, 0] });
   assert.strictEqual(Bot.parse([]), null);
 });
+test('排列組合', () => {
+  for (const [s, r] of [['49C6', '13983816'], ['10P3', '720'], ['5C0', '1'], ['3C5', '0'], ['1÷49C6', '0.0000000715112384201852'], ['5C2×3C1÷8C3', '0.535714285714286'], ['52C5', '2598960'], ['2×5C2', '20'], ['(2+3)P2', '20'], ['100C50', '1.00891344545564E+29'], ['10C', '10']]) assert.strictEqual(ev(s), r, s);
+  for (const s of ['2.5C2', '(0−5)C2', '9999999C999999']) assert.throws(() => ev(s), undefined, s);
+  assert.strictEqual(type(['1', '0', 'C', 'P', '3']), '10P3');
+  assert.strictEqual(type(['C', '4', '9', 'C', '−', '6']), '49−6');
+});

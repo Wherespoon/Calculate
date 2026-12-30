@@ -172,7 +172,7 @@
       // 剛按完 =：打數字就開新算式，打運算子就接著算
       if (S.fresh && S.c === S.s.length && /^(\d+|\.|√|π)$/.test(k)) { S.s = ''; S.c = 0; S.ans = null; }
       S.fresh = false;
-      const o = E.input(S.s, S.c, k);
+      const o = E.input(S.s, S.c, k === 'nCr' ? 'C' : k === 'nPr' ? 'P' : k);
       S.s = o.s; S.c = o.c;
       if (!S.s) { S.live = 0; S.ans = null; }
       remember();
@@ -243,7 +243,7 @@
       a.onclick = () => recall(h);
       b.onclick = () => {
         push(grab());
-        const op = /[+−×÷^(√]$/.test(S.s.slice(0, S.c));
+        const op = /[+−×÷^CP(√]$/.test(S.s.slice(0, S.c));
         if (op) { const v = h.r[0] === '−' ? '(' + h.r + ')' : h.r; S.s = S.s.slice(0, S.c) + v + S.s.slice(S.c); S.c += v.length; S.fresh = false; remember(); }
         else { S.s = h.r; S.c = h.r.length; S.ans = null; S.live = 0; S.fresh = true; }
         use();

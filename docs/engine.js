@@ -50,6 +50,20 @@
     return fromFloat(Math.sqrt(num(a)));
   }
 
+  // 組合 C(n,r)、排列 P(n,r)
+  function choose(a, b, perm) {
+    if (a.d !== 1n || b.d !== 1n || a.n < 0n || b.n < 0n) throw new Error('C、P 只能用 0 以上的整數');
+    const n = a.n;
+    let r = b.n, x = 1n;
+    if (r > n) return { n: 0n, d: 1n };
+    if (!perm && r > n - r) r = n - r;
+    for (let i = 1n; i <= r; i++) {
+      x = perm ? x * (n - i + 1n) : x * (n - i + 1n) / i;
+      if (x > MAX) throw new Error('數字超出範圍');
+    }
+    return { n: x, d: 1n };
+  }
+
   // 轉成最多 p 位有效數字的字串
   function fmt(v, p) {
     p = p || P;
@@ -71,9 +85,9 @@
   }
 
   // 去掉尾端還沒打完的符號，讓「12+」也能即時預覽
-  function trim(s) { return s.replace(/[+−×÷^√(]+$/, ''); }
+  function trim(s) { return s.replace(/[+−×÷^CP√(]+$/, ''); }
   // 是否真的是一個算式（不只是一個數字）
-  const isCalc = s => /[+−×÷^%√]/.test(trim(s).replace(/^−/, ''));
+  const isCalc = s => /[+−×÷^CP%√]/.test(trim(s).replace(/^−/, ''));
 
   // ans：上一次按 = 的精確值，避免 1÷3= 之後 ×3 變成 0.999…
   function evaluate(src, ans) {
@@ -114,13 +128,19 @@
       if (s[i] === '^') { i++; return { v: pow(b.v, unary().v), pct: false }; }
       return b;
     }
-    function term() {
+    // C、P 比乘除先算：1÷49C6 = 1÷(49C6)
+    function comb() {
       let a = unary();
+      while (s[i] === 'C' || s[i] === 'P') { const p = s[i++] === 'P'; a = { v: choose(a.v, unary().v, p) }; }
+      return a;
+    }
+    function term() {
+      let a = comb();
       for (;;) {
         const c = s[i];
-        if (c === '×') { i++; a = { v: mul(a.v, unary().v) }; }
-        else if (c === '÷') { i++; a = { v: div(a.v, unary().v) }; }
-        else if (c && /[\d.(√π]/.test(c)) a = { v: mul(a.v, unary().v) };
+        if (c === '×') { i++; a = { v: mul(a.v, comb().v) }; }
+        else if (c === '÷') { i++; a = { v: div(a.v, comb().v) }; }
+        else if (c && /[\d.(√π]/.test(c)) a = { v: mul(a.v, comb().v) };
         else return a;
       }
     }
@@ -171,9 +191,9 @@
       L += (value ? '×' : '') + k;
     } else { // 運算子
       if (value) L += k;
-      else if (k[0] === '−') { if (p !== '−' && p !== '√') L = p === '+' ? L.slice(0, -1) + k : L + k; }
+      else if (k[0] === '−') { if (p !== '−' && p !== '√') L = /[+CP]/.test(p) ? L.slice(0, -1) + k : L + k; }
       else {
-        const base = L.replace(/[+−×÷^]+$/, '');
+        const base = L.replace(/[+−×÷^CP]+$/, '');
         if (!base || /[(√]$/.test(base)) return { s, c };
         L = base + k;
       }
