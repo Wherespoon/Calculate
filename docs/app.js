@@ -173,7 +173,7 @@
       // 剛按完 =：打數字就開新算式，打運算子就接著算
       if (S.fresh && S.c === S.s.length && /^(\d+|\.|√|π)$/.test(k)) { S.s = ''; S.c = 0; S.ans = null; }
       S.fresh = false;
-      const o = E.input(S.s, S.c, k === 'nCr' ? 'C' : k === 'nPr' ? 'P' : k);
+      const o = E.input(S.s, S.c, k);
       S.s = o.s; S.c = o.c;
       if (!S.s) { S.live = 0; S.ans = null; }
       remember();
@@ -268,13 +268,13 @@
   const FN = [['2nd', '2nd'], ['deg', ''], ['undo', svg('<path d="M4 5v6h6M4.5 11C6.5 8 9.5 6.5 12.5 6.5c4 0 7 2.5 7.5 6.5"/>'), 0, 0, '復原'], ['Ans', 'Ans', 0, 0, '上一個答案'], ['back', ICON.back, 0, 0, '刪除'],
     ['sin(', 'sin', 'asin(', 'sin⁻¹'], ['cos(', 'cos', 'acos(', 'cos⁻¹'], ['tan(', 'tan', 'atan(', 'tan⁻¹'], ['ln(', 'ln', 'e^', 'eˣ'], ['log(', 'log', '10^', '10ˣ'],
     ['²', 'x²', '³', 'x³'], ['^', 'xʸ', 'root', 'ˣ√y'], ['sqrt(', '√', 'cbrt(', '³√'], ['!', 'n!', 'log2(', 'log₂'], ['⁻¹', '1/x', 'abs(', '|x|'],
-    ['π', 'π', 'sinh(', 'sinh'], ['e', 'e', 'cosh(', 'cosh'], ['E', 'EXP', 'tanh(', 'tanh'], ['C', 'nCr', 'mod', 'mod'], ['P', 'nPr', 'eng', 'ENG']];
+    ['π', 'π', 'sinh(', 'sinh'], ['e', 'e', 'cosh(', 'cosh'], ['E', 'EXP', 'tanh(', 'tanh'], ['C', '<i class="cp">C<i class="st"><i>n</i><i>k</i></i></i>', 'mod', 'mod', '組合，先輸入 n 再按'], ['P', '<i class="cp">P<i class="st"><i>n</i><i>k</i></i></i>', 'eng', 'ENG', '排列，先輸入 n 再按']];
   pad($('padf'), FN.map(f => [f[0], f[1], '', f[4]]));
   pad($('pads'), [['AC', 'C', 'op', '清除'], ['()', '( )', 'op', '括號'], ['%', '%', 'op'], ['÷', ICON.div, 'op', '除'], N('7'), N('8'), N('9'), ['×', ICON.mul, 'op', '乘'], N('4'), N('5'), N('6'), ['−', ICON.sub, 'op', '減'], N('1'), N('2'), N('3'), ['+', ICON.add, 'op', '加'], N('0'), N('00'), N('.'), ['=', ICON.eq, 'op eq', '等於']]);
   function drawFn() {
     FN.forEach((f, i) => {
       const b = $('padf').children[i], s = b.firstElementChild;
-      if (f[2]) { b.dataset.k = two ? f[2] : f[0]; s.textContent = two ? f[3] : f[1]; }
+      if (f[2]) { b.dataset.k = two ? f[2] : f[0]; const q = two ? f[3] : f[1]; if (q[0] === '<') s.innerHTML = q; else s.textContent = q; if (f[4] && !two) b.setAttribute('aria-label', f[4]); else b.removeAttribute('aria-label'); }
       if (f[0] === 'deg') { s.textContent = X.deg ? 'DEG' : 'RAD'; b.setAttribute('aria-label', '角度單位：' + (X.deg ? '度' : '弧度')); }
       b.classList.toggle('hi', !!(two && (f[0] === '2nd' || f[2] === 'eng' && X.eng)));
     });
@@ -283,8 +283,9 @@
   const xres = () => { const v = xval(); return v ? Sci.fmt(v, X.eng) : ''; };
   // 算式轉文字：數字加千分位
   const xtext = t => t.map(Sci.face).join('').replace(/E−/g, 'E-').replace(/\d+(\.\d*)?/g, (m, a, i, s) => (s[i - 1] === '.' || /E-?$/.test(s.slice(0, i)) || /log$/.test(s.slice(0, i)) ? m : group(m)));
-  function drawSci() {
-    const box = document.createDocumentFragment(), t = X.t, cur = el('span'), comma = new Set(); cur.id = 'cur';
+  // 把算式排成書寫的樣子：C、P 的 n 在右上、k 在右下，次方在右上；c 是游標位置（-1 不顯示）
+  function layout(t, c) {
+    const comma = new Set();
     for (let i = 0; i < t.length; i++) {
       if (!Sci.isNum(t[i])) continue;
       let j = i; while (/^\d$/.test(t[j] || '')) j++;
@@ -292,12 +293,58 @@
       while (Sci.isNum(t[j])) j++;
       i = j - 1;
     }
-    for (let i = 0; i <= t.length; i++) {
-      if (i === X.c && !X.fresh) box.append(cur);
-      if (i === t.length) break;
-      if (i && Sci.OPS.has(t[i]) && t[i - 1] !== 'E' && !Sci.OPS.has(t[i - 1])) box.append(el('wbr'));
-      const s = el('i', (Sci.isNum(t[i]) || t[i] === 'E' ? '' : 'o') + (comma.has(i) ? ' c' : ''), Sci.face(t[i])); s.dataset.i = i; box.append(s);
+    const caretEl = () => { const e = el('span'); e.id = 'cur'; return e; };
+    const put = (box, i, txt) => {
+      const s = el('i', (Sci.isNum(t[i]) || t[i] === 'E' ? '' : 'o') + (comma.has(i) ? ' c' : ''), txt || Sci.face(t[i]));
+      s.dataset.i = i; box.append(s);
+      if (c === i + 1 && !/^[CP]$/.test(t[i])) box.append(caretEl());
+    };
+    // 小格子：還沒填時顯示虛線框
+    const slot = (cls, i, end, fill) => {
+      const s = el('span', cls);
+      if (c === i && i > 0 && /^([CP^])$/.test(t[i - 1])) s.append(caretEl());
+      if (end > i) fill(s, i, end); else { const h = el('i', 'ph'); h.dataset.i = i; s.append(h); }
+      return s;
+    };
+    function atom(box, i, end) {
+      if (!Sci.isOpen(t[i])) { for (; i < end; i++) put(box, i); return; }
+      let j = i, d = 0;
+      do { if (Sci.isOpen(t[j])) d++; else if (t[j] === ')') d--; j++; } while (d && j < end);
+      put(box, i); run(box, i + 1, d ? j : j - 1);
+      for (let k = d ? j : j - 1; k < end; k++) put(box, k);
     }
+    function run(box, i, end) {
+      while (i < end) {
+        let j = Sci.atomEnd(t, i);
+        if (j === i) {
+          if (i && Sci.OPS.has(t[i]) && !Sci.OPS.has(t[i - 1])) box.append(el('wbr'));
+          put(box, i++); continue;
+        }
+        let left = document.createDocumentFragment();
+        const start = i;
+        atom(left, i, j);
+        while (t[j] === 'C' || t[j] === 'P') {
+          const e = Sci.atomEnd(t, j + 1), w = el('span', 'cp'), st = el('span', 'st'), n = el('span');
+          put(w, j); n.append(left);
+          st.append(n, slot('', j + 1, e, atom)); w.append(st);
+          left = w; j = e;
+          if (e === t.length) break;
+        }
+        if (t[j] === 'root') { const u = el('span', 'up'); u.append(left); box.append(u); put(box, j, '√'); j++; }
+        else {
+          box.append(left);
+          if (t[j] === '^') { const e = Sci.powEnd(t, j + 1); box.append(slot('up', j + 1, e, run)); j = e; }
+        }
+        i = Math.max(j, start + 1);
+      }
+    }
+    const f = document.createDocumentFragment();
+    if (c === 0) f.append(caretEl());
+    run(f, 0, t.length);
+    return f;
+  }
+  function drawSci() {
+    const t = X.t, box = layout(t, X.fresh ? -1 : X.c);
     const x = $('se'), len = xtext(t).length;
     x.textContent = ''; x.append(box); x.className = len > 38 ? 's' : len > 17 ? 'm' : '';
     if (X.c === t.length) $('ss').scrollTop = 1e6;
@@ -349,6 +396,7 @@
         X.c = X.t.length;
       }
       const o = Sci.input(X.t, X.c, k);
+      if ((k === 'C' || k === 'P') && o.c === X.c && o.t.length === X.t.length && o.t[o.c - 1] !== k) toast(`先輸入 n，再按 ${k}，最後輸入 k`);
       X.t = o.t; X.c = o.c;
       if (!X.t.length) X.live = 0;
       rememberX();
@@ -363,7 +411,7 @@
     let best = n, d = Infinity;
     for (const t of box.querySelectorAll('i')) for (const r of t.getClientRects()) {
       const dy = y0 < r.top ? r.top - y0 : y0 > r.bottom ? y0 - r.bottom : 0;
-      for (const [x, j] of [[r.left, 0], [r.right, 1]]) { const q = dy * 1000 + Math.abs(x0 - x); if (q < d) { d = q; best = +t.dataset.i + j; } }
+      for (const [x, j] of [[r.left, 0], [r.right, 1]]) { const q = dy * 1000 + Math.abs(x0 - x); if (q < d) { d = q; best = +t.dataset.i + (t.className === 'ph' ? 0 : j); } }
     }
     return best;
   }
@@ -375,7 +423,8 @@
     for (const h of xh) {
       const row = el('div', 'h'), mid = el('div'), x = el('button', 'hx', '✕');
       const trig = h.e.some(y => /^a?(sin|cos|tan)\($/.test(y));
-      const a = el('button', 'he', xtext(h.e) + (trig ? `　${h.deg ? 'DEG' : 'RAD'}` : '')), b = el('button', 'hr', '= ' + group(h.r));
+      const a = el('button', 'he'), b = el('button', 'hr', '= ' + group(h.r));
+      a.append(layout(h.e, -1), trig ? `　${h.deg ? 'DEG' : 'RAD'}` : '');
       a.onclick = b.onclick = () => { pushX(grabX()); X.t = h.e.slice(); X.c = X.t.length; X.deg = h.deg; if (h.a) X.ans = h.a; X.fresh = false; X.live = 0; xe = ''; closeAll(); keepX(); drawSci(); };
       x.setAttribute('aria-label', '刪除這筆');
       x.onclick = () => { xh = xh.filter(y => y !== h); saveXh(); showSciHist(); };

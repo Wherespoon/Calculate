@@ -35,7 +35,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:6px 6px calc
 #tools button{display:flex;align-items:center;justify-content:center}
 #tools button:active,#ext button:active{background:#005dab1c}
 #tools svg{width:28px;height:28px}
-#ext{flex:none;display:grid;grid-template-columns:repeat(6,1fr);height:44px;border-top:1px solid #e4e9ee;color:var(--b);font-size:21px;font-weight:600}
+#ext{flex:none;display:grid;grid-template-columns:repeat(4,1fr);height:44px;border-top:1px solid #e4e9ee;color:var(--b);font-size:21px;font-weight:600}
 
 /* 立體按鍵：底座固定不動，按下時只位移鍵帽（transform 由 GPU 合成，不觸發重排） */
 .pad{flex:61 1 0;min-height:0;display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:1fr;gap:8px;touch-action:none}
@@ -56,7 +56,13 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:6px 6px calc
 #se{margin-top:auto;font-size:32px;line-height:1.25;overflow-wrap:break-word;min-height:1.25em;font-variant-numeric:tabular-nums}
 #se.m{font-size:26px}#se.s{font-size:21px}
 #se i{font-style:normal;white-space:pre-wrap}#se .o{color:var(--b)}
-#se .c:after{content:","}
+#se .c:after,.he .c:after{content:","}
+#sl i,#padf i{font-style:normal}
+.cp{display:inline-flex;align-items:center;vertical-align:middle}
+.st{display:inline-flex;flex-direction:column;justify-content:center;font-size:.6em;line-height:1.12;text-align:left;margin:0 2px 0 1px}
+.up{font-size:.64em;line-height:1;vertical-align:.62em;margin:0 1px}
+.st .up,.up .up,.st .st{font-size:.8em}
+.ph{display:inline-block;width:.7em;height:.85em;border:1px dashed #8a97a6;border-radius:2px;vertical-align:-.08em}
 #sr{flex:none;height:46px;line-height:46px;padding:0 14px;text-align:right;font-size:32px;color:#5b6675;overflow:hidden;white-space:nowrap;font-variant-numeric:tabular-nums}
 #sr.f{color:var(--tx);font-weight:600}
 #sr.l1{font-size:25px}#sr.l2{font-size:19px}#sr.er{color:#c21a2c;font-size:18px;font-weight:400}

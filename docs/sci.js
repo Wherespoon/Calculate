@@ -141,24 +141,25 @@
     }
     function unary() {
       if (t[i] === '−') { i++; const u = unary(); return { v: E.sub(ZERO, u.v), pct: u.pct }; }
-      const b = postfix();
+      const b = comb();
       if (t[i] === '^') { i++; return { v: pow(b.v, unary().v) }; }
       if (t[i] === 'root') { i++; return { v: nroot(b.v, unary().v) }; }
       return b;
     }
+    // C、P 的 n、k 是寫在右上、右下的小格子，所以結合得最緊：2^5C2 = 2^(5C2)、−5C2 = −(5C2)
     function comb() {
-      let a = unary();
-      while (t[i] === 'C' || t[i] === 'P') { const p = t[i++] === 'P'; a = { v: E.choose(a.v, unary().v, p) }; }
+      let a = postfix();
+      while (t[i] === 'C' || t[i] === 'P') { const p = t[i++] === 'P'; a = { v: E.choose(a.v, postfix().v, p) }; }
       return a;
     }
     function term() {
-      let a = comb();
+      let a = unary();
       for (;;) {
         const c = t[i];
-        if (c === '×') { i++; a = { v: tidy(E.mul(a.v, comb().v)) }; }
-        else if (c === '÷') { i++; a = { v: tidy(E.div(a.v, comb().v)) }; }
-        else if (c === 'mod') { i++; a = { v: mod(a.v, comb().v) }; }
-        else if (isNum(c) || isOpen(c) || isConst(c)) a = { v: tidy(E.mul(a.v, comb().v)) };
+        if (c === '×') { i++; a = { v: tidy(E.mul(a.v, unary().v)) }; }
+        else if (c === '÷') { i++; a = { v: tidy(E.div(a.v, unary().v)) }; }
+        else if (c === 'mod') { i++; a = { v: mod(a.v, unary().v) }; }
+        else if (isNum(c) || isOpen(c) || isConst(c)) a = { v: tidy(E.mul(a.v, unary().v)) };
         else return a;
       }
     }
@@ -173,6 +174,25 @@
     const v = expr();
     if (i < t.length) throw new Error('算式有誤');
     return v;
+  }
+
+  // 排版用：從 i 開始的一個項目到哪裡結束（數字、常數、括號，含後面的 ! ² 等）
+  function atomEnd(t, i) {
+    let j = i;
+    if (isOpen(t[j])) { let d = 0; do { if (isOpen(t[j])) d++; else if (t[j] === ')') d--; j++; } while (d && j < t.length); }
+    else if (isConst(t[j])) j++;
+    else {
+      while (isNum(t[j])) j++;
+      if (j > i && t[j] === 'E') { j++; if (t[j] === '−') j++; while (isNum(t[j])) j++; }
+    }
+    if (j > i) while (POST.has(t[j])) j++;
+    return j;
+  }
+  function combEnd(t, i) { let j = atomEnd(t, i); while (j > i && (t[j] === 'C' || t[j] === 'P')) j = atomEnd(t, j + 1); return j; }
+  function powEnd(t, i) {
+    while (t[i] === '−') i++;
+    const j = combEnd(t, i);
+    return j > i && (t[j] === '^' || t[j] === 'root') ? powEnd(t, j + 1) : j;
   }
 
   // 顯示：一般最多 12 位有效數字（15 位內的整數完整顯示）；eng 為工程記號，指數固定是 3 的倍數
@@ -236,5 +256,5 @@
     return done();
   }
 
-  root.Sci = { evaluate, input, fmt, isCalc, trim, face, isNum, OPS };
+  root.Sci = { evaluate, input, fmt, isCalc, trim, face, isNum, isOpen, OPS, atomEnd, combEnd, powEnd };
 })(typeof window === 'undefined' ? module.exports : window);
