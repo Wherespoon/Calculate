@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
     namespace 'tw.calculate.app'
     compileSdk 34
-    defaultConfig { applicationId 'tw.calculate.app'; minSdk 26; targetSdk 34; versionCode 6; versionName '1.5' }
+    defaultConfig { applicationId 'tw.calculate.app'; minSdk 26; targetSdk 34; versionCode 7; versionName '1.6' }
     // 直接使用 docs/ 的網頁檔，網頁版與 APK 共用同一份程式
     sourceSets.main.assets.srcDirs = ['../../docs']
     androidResources { ignoreAssetsPattern '!*.apk:!sw.js:!.nojekyll:!manifest.webmanifest:!512.png:!512m.png' }
