@@ -246,7 +246,8 @@
 
   /* ---------- 工程計算（狀態與記憶都獨立，不影響基礎計算） ---------- */
   let X = load('sci', {}), xh = load('scih', []).filter(h => now - h.t < DAY), xe = '', two = false;
-  if (!X.at || now - X.at > DAY) X = { deg: X.deg, eng: X.eng };
+  if (!X.at || now - X.at > DAY) X = { deg: X.deg, eng: X.eng, two: X.two };
+  two = !!X.two;
   X = Object.assign({ deg: true, eng: false, t: [], c: 0, ans: null, fresh: false, live: 0, un: [] }, X, { deg: X.deg !== false, eng: !!X.eng });
   const keepX = () => { X.at = Date.now(); save('sci', X); };
   const saveXh = () => { xh = xh.filter(h => Date.now() - h.t < DAY).slice(0, 200); save('scih', xh); };
@@ -362,7 +363,7 @@
   const pushX = o => { X.un.push(o); if (X.un.length > 50) X.un.shift(); };
   function sciKey(k) {
     xe = '';
-    if (k === '2nd') { two = !two; return drawFn(); }
+    if (k === '2nd') { X.two = two = !two; keepX(); return drawFn(); } // 停在這一頁，再按一次才切回來
     const old = grabX();
     if (k === 'undo') { const o = X.un.pop(); if (o) Object.assign(X, o); }
     else if (k === 'deg') { X.deg = !X.deg; if (!X.fresh) rememberX(); else X.live = 0; }
@@ -392,7 +393,6 @@
       X.t = o.t; X.c = o.c;
       if (!X.t.length) X.live = 0;
       rememberX();
-      if (two) two = false;
     }
     if (k !== 'undo' && k !== '=' && old.t.join() !== X.t.join()) pushX(old);
     keepX(); drawSci();
