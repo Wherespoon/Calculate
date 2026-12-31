@@ -27,3 +27,11 @@ test('排列組合', () => {
   assert.strictEqual(type(['1', '0', 'C', 'P', '3']), '10P3');
   assert.strictEqual(type(['C', '4', '9', 'C', '−', '6']), '49−6');
 });
+test('幾分之一', () => {
+  for (const [k, s, r] of [['1 ⅟ 2', '⅟2', '0.5'], ['⅟ 4', '⅟4', '0.25'], ['4 ⅟ + 1', '⅟4+1', '1.25'], ['2 × 4 ⅟', '2×⅟4', '0.5'], ['() 2 + 3 () ⅟', '⅟(2+3)', '0.2'], ['√ 4 ⅟', '⅟√4', '0.5'], ['√ ⅟ 4', '√⅟4', '0.5'], ['⅟ + 3', '⅟3', '0.333333333333333'], ['8 ^ 3 ⅟', '8^⅟3', '2'], ['⅟ 2 ^2', '⅟2^2', '0.25'], ['5 0 % ⅟', '⅟50%', '2'], ['3 ⅟ × 3', '⅟3×3', '1']]) { const x = type(k.split(' ')); assert.strictEqual(x, s, k); assert.strictEqual(ev(x), r, k); }
+  assert.throws(() => ev('⅟0'));
+  const v = E.evaluate('2÷3'), a = { s: E.fmt(v), n: String(v.n), d: String(v.d) };
+  assert.strictEqual(E.fmt(E.evaluate('⅟' + a.s, a)), '1.5');
+  const K = '1 2 0 . + − × ÷ ^ ^2 √ π % () ⅟ back'.split(' ');
+  for (let n = 0; n < 20000; n++) { let o = { s: '', c: 0 }; for (let i = 0; i < 12; i++) o = E.input(o.s, o.c, K[Math.random() * K.length | 0]); try { E.evaluate(o.s); } catch (e) { assert.ok(!/有誤|不完整|格式/.test(e.message) && e.constructor === Error, o.s + ' ' + e); } }
+});

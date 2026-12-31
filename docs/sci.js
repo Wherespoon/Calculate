@@ -101,7 +101,7 @@
   // 去掉尾端還沒打完的符號
   function trim(t) {
     let n = t.length;
-    while (n && (OPS.has(t[n - 1]) || isOpen(t[n - 1]) || t[n - 1] === 'E')) n--;
+    while (n && (OPS.has(t[n - 1]) || t[n - 1] === '⅟' || isOpen(t[n - 1]) || t[n - 1] === 'E')) n--;
     return t.slice(0, n);
   }
   const isCalc = t => trim(t).some((x, i) => !(isNum(x) || x === 'E' || x === '−' && (i === 0 || t[i - 1] === 'E')));
@@ -140,6 +140,7 @@
       return { v, pct };
     }
     function unary() {
+      if (t[i] === '⅟') { i++; return { v: E.div(ONE, unary().v) }; }
       if (t[i] === '−') { i++; const u = unary(); return { v: E.sub(ZERO, u.v), pct: u.pct }; }
       const b = comb();
       if (t[i] === '^') { i++; return { v: pow(b.v, unary().v) }; }
@@ -159,7 +160,7 @@
         if (c === '×') { i++; a = { v: tidy(E.mul(a.v, unary().v)) }; }
         else if (c === '÷') { i++; a = { v: tidy(E.div(a.v, unary().v)) }; }
         else if (c === 'mod') { i++; a = { v: mod(a.v, unary().v) }; }
-        else if (isNum(c) || isOpen(c) || isConst(c)) a = { v: tidy(E.mul(a.v, unary().v)) };
+        else if (isNum(c) || isOpen(c) || isConst(c) || c === '⅟') a = { v: tidy(E.mul(a.v, unary().v)) };
         else return a;
       }
     }
@@ -179,18 +180,21 @@
   // 排版用：從 i 開始的一個項目到哪裡結束（數字、常數、括號，含後面的 ! ² 等）
   function atomEnd(t, i) {
     let j = i;
+    while (t[j] === '√') j++;
+    const from = j;
     if (isOpen(t[j])) { let d = 0; do { if (isOpen(t[j])) d++; else if (t[j] === ')') d--; j++; } while (d && j < t.length); }
     else if (isConst(t[j])) j++;
     else {
       while (isNum(t[j])) j++;
-      if (j > i && t[j] === 'E') { j++; if (t[j] === '−') j++; while (isNum(t[j])) j++; }
+      if (j > from && t[j] === 'E') { j++; if (/^[+−-]$/.test(t[j] || '')) j++; while (isNum(t[j])) j++; }
     }
-    if (j > i) while (POST.has(t[j])) j++;
+    if (j === from) return i;
+    while (POST.has(t[j])) j++;
     return j;
   }
   function combEnd(t, i) { let j = atomEnd(t, i); while (j > i && (t[j] === 'C' || t[j] === 'P')) j = atomEnd(t, j + 1); return j; }
   function powEnd(t, i) {
-    while (t[i] === '−') i++;
+    while (t[i] === '−' || t[i] === '⅟') i++;
     const j = combEnd(t, i);
     return j > i && (t[j] === '^' || t[j] === 'root') ? powEnd(t, j + 1) : j;
   }
@@ -204,6 +208,16 @@
     let m = E.div(r, p10(e));
     while (abs(m).n < m.d) { e -= 3; m = E.div(r, p10(e)); }
     return E.fmt(m, 12) + (e ? 'E' + (e < 0 ? '-' : '+') + Math.abs(e) : '');
+  }
+
+  function atomStart(t, j) {
+    while (POST.has(t[j - 1])) j--;
+    if (t[j - 1] === ')') { let d = 0; do { j--; if (t[j] === ')') d++; else if (isOpen(t[j])) d--; } while (d && j > 0); return j; }
+    if (isConst(t[j - 1])) return j - 1;
+    while (isNum(t[j - 1])) j--;
+    const e = t[j - 1] === '−' && t[j - 2] === 'E' ? j - 2 : t[j - 1] === 'E' ? j - 1 : -1;
+    if (e >= 0) { j = e; while (isNum(t[j - 1])) j--; }
+    return j;
   }
 
   // 在游標 c 輸入按鍵 k；規則與基礎計算一致：不讓使用者打出無效算式
@@ -237,6 +251,14 @@
     } else if (exp && !n) { // 指數還沒打數字時，只接受負號
       if (k !== '−' || sign) return same;
       L.push('−');
+    } else if (k === '⅟') {
+      if (n && isNum(Rt[0])) { let q = c; while (isNum(t[q])) q++; return input(t, q, k); } // 游標在數字中間時，先移到數字後面
+      if (!val) { if (p === 'C' || p === 'P') return same; L.push(k); return done(); }
+      // 已經有數字：整個放到分母；C、P 連同 n、k 一起
+      let s = atomStart(L, L.length);
+      while (L[s - 1] === 'C' || L[s - 1] === 'P') s = atomStart(L, s - 1);
+      const x = L.slice(s);
+      L = L.slice(0, s).concat(k, x.join('') === '1' ? [] : x); // 剛打的是 1：變成「1 / 空格」
     } else if (POST.has(k)) {
       if (!val) return same;
       L.push(k);
@@ -249,7 +271,7 @@
       else {
         let j = L.length;
         while (j && OPS.has(L[j - 1])) j--;
-        if (!j || isOpen(L[j - 1])) return same;
+        if (!j || isOpen(L[j - 1]) || L[j - 1] === '⅟') return same;
         L = L.slice(0, j); L.push(k);
       }
     } else { mul(); L.push(...(k === 'e^' ? ['e', '^'] : k === '10^' ? ['1', '0', '^'] : [k])); }

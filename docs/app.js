@@ -101,15 +101,7 @@
   function result() { try { const v = E.evaluate(S.s, S.ans); return v && E.fmt(v); } catch (e) { return null; } }
 
   function drawCalc() {
-    const box = document.createDocumentFragment(), s = S.s, cur = el('span'); cur.id = 'cur';
-    // 找出需要加千分位逗號的位置
-    const comma = new Set(), re = /\d+(\.\d*)?(E[+-]\d+)?/g;
-    for (let m; (m = re.exec(s));) { const L = /^\d+/.exec(m[0])[0].length; for (let j = L - 3; j > 0; j -= 3) comma.add(m.index + j - 1); }
-    for (let i = 0; i <= s.length; i++) {
-      if (i === S.c) box.append(cur);
-      if (i && /[+−×÷^]/.test(s[i]) && /[\d.)%π]/.test(s[i - 1])) box.append(el('wbr'));
-      if (i < s.length) { const t = el('i', (/[\d.E]/.test(s[i]) ? '' : 'o') + (comma.has(i) ? ' c' : ''), s[i]); t.dataset.i = i; box.append(t); }
-    }
+    const s = S.s, box = layout([...s], S.c);
     const x = $('expr');
     x.textContent = ''; x.append(box);
     x.className = s.length > 26 ? 's' : s.length > 11 ? 'm' : '';
@@ -122,7 +114,7 @@
     if (!err) r.className = w > 18.5 ? 'l2' : w > 14 ? 'l1' : '';
     const pv = hist.find(h => h.id !== S.live), P = $('pv');
     P.disabled = !hist.length;
-    P.children[1].textContent = pv ? pretty(pv.e) : ''; P.children[2].textContent = pv ? '= ' + group(pv.r) : '';
+    P.children[1].replaceChildren(pv ? layout([...pv.e], -1) : ''); P.children[2].textContent = pv ? '= ' + group(pv.r) : '';
     if (P.dataset.t !== P.textContent) {
       P.dataset.t = P.textContent;
       P.style.fontSize = '';
@@ -143,7 +135,7 @@
     if (!h) { h = { id: Date.now() + Math.random() }; S.live = h.id; hist.unshift(h); }
     h.e = E.trim(S.s); h.r = r; h.t = Date.now();
     // 算式開頭若是上一題的答案，連同精確值一起記住
-    h.a = S.ans && h.e.startsWith(S.ans.s) ? S.ans : undefined;
+    h.a = S.ans && h.e.replace(/^⅟+/, '').startsWith(S.ans.s) ? S.ans : undefined;
     saveHist();
   }
 
@@ -187,16 +179,10 @@
 
   // 點算式移動游標
   $('scr').addEventListener('click', e => {
-    let best = S.s.length, d = Infinity;
-    for (const t of $('expr').querySelectorAll('i')) {
-      const r = t.getBoundingClientRect(), dy = e.clientY < r.top ? r.top - e.clientY : e.clientY > r.bottom ? e.clientY - r.bottom : 0;
-      for (const [x, j] of [[r.left, 0], [r.right, 1]]) { const q = dy * 1000 + Math.abs(e.clientX - x); if (q < d) { d = q; best = +t.dataset.i + j; } }
-    }
-    S.c = best; keep(); drawCalc();
+    S.c = caret($('expr'), S.s.length, e.clientY, e.clientX); keep(); drawCalc();
   });
 
-  // 加千分位；並只允許在運算子前換行，數字不會被切斷
-  const pretty = e => e.replace(/\d+(\.\d*)?(E[+-]\d+)?/g, group).replace(/([\d.)%π])([+−×÷^])/g, '$1\u200b$2');
+  const math = (tag, cls, e) => { const x = el(tag, cls); x.append(layout([...e], -1)); return x; };
   const clock = t => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
   // 把某條舊算式放回輸入區；原紀錄不動，之後的修改會另記一筆
   function recall(h) { push(grab()); S.s = h.e; S.c = h.e.length; S.ans = h.a || null; S.fresh = false; S.live = 0; err = ''; closeAll(); keep(); drawCalc(); }
@@ -221,7 +207,7 @@
     let cur;
     for (const h of hist.slice().reverse()) {
       const b = el('button', h === pick ? 'on' : '');
-      const d = el('div'); d.append(el('span', '', pretty(h.e)), el('b', '', '=\u00a0' + group(h.r)));
+      const d = el('div'); d.append(math('span', '', h.e), el('b', '', '=\u00a0' + group(h.r)));
       b.append(el('time', '', clock(h.t)), d);
       if (h === pick) cur = b;
       b.onclick = () => { cur.className = ''; cur = b; b.className = 'on'; pick = h; };
@@ -240,11 +226,11 @@
     if (!hist.length) return L.append(el('div', 'em', '還沒有記憶。輸入算式就會自動記下，不用按 =。'));
     for (const h of hist) {
       const row = el('div', 'h'), mid = el('div');
-      const a = el('button', 'he', pretty(h.e)), b = el('button', 'hr', '= ' + group(h.r)), x = el('button', 'hx', '✕');
+      const a = math('button', 'he', h.e), b = el('button', 'hr', '= ' + group(h.r)), x = el('button', 'hx', '✕');
       a.onclick = () => recall(h);
       b.onclick = () => {
         push(grab());
-        const op = /[+−×÷^CP(√]$/.test(S.s.slice(0, S.c));
+        const op = /[+−×÷^CP(√⅟]$/.test(S.s.slice(0, S.c));
         if (op) { const v = h.r[0] === '−' ? '(' + h.r + ')' : h.r; S.s = S.s.slice(0, S.c) + v + S.s.slice(S.c); S.c += v.length; S.fresh = false; remember(); }
         else { S.s = h.r; S.c = h.r.length; S.ans = null; S.live = 0; S.fresh = true; }
         use();
@@ -267,7 +253,7 @@
   // 每個鍵：[按鍵, 字面, 2nd 按鍵, 2nd 字面, 讀音]
   const FN = [['2nd', '2nd'], ['deg', ''], ['undo', svg('<path d="M4 5v6h6M4.5 11C6.5 8 9.5 6.5 12.5 6.5c4 0 7 2.5 7.5 6.5"/>'), 0, 0, '復原'], ['Ans', 'Ans', 0, 0, '上一個答案'], ['back', ICON.back, 0, 0, '刪除'],
     ['sin(', 'sin', 'asin(', 'sin⁻¹'], ['cos(', 'cos', 'acos(', 'cos⁻¹'], ['tan(', 'tan', 'atan(', 'tan⁻¹'], ['ln(', 'ln', 'e^', 'eˣ'], ['log(', 'log', '10^', '10ˣ'],
-    ['²', 'x²', '³', 'x³'], ['^', 'xʸ', 'root', 'ˣ√y'], ['sqrt(', '√', 'cbrt(', '³√'], ['!', 'n!', 'log2(', 'log₂'], ['⁻¹', '1/x', 'abs(', '|x|'],
+    ['²', 'x²', '³', 'x³'], ['^', 'xʸ', 'root', 'ˣ√y'], ['sqrt(', '√', 'cbrt(', '³√'], ['!', 'n!', 'log2(', 'log₂'], ['⅟', '<i class="fr"><i>1</i><i>x</i></i>', 'abs(', '|x|', '倒數，x 分之 1'],
     ['π', 'π', 'sinh(', 'sinh'], ['e', 'e', 'cosh(', 'cosh'], ['E', 'EXP', 'tanh(', 'tanh'], ['C', '<i class="cp">C<i class="st"><i>n</i><i>k</i></i></i>', 'mod', 'mod', '組合，先輸入 n 再按'], ['P', '<i class="cp">P<i class="st"><i>n</i><i>k</i></i></i>', 'eng', 'ENG', '排列，先輸入 n 再按']];
   pad($('padf'), FN.map(f => [f[0], f[1], '', f[4]]));
   pad($('pads'), [['AC', 'C', 'op', '清除'], ['()', '( )', 'op', '括號'], ['%', '%', 'op'], ['÷', ICON.div, 'op', '除'], N('7'), N('8'), N('9'), ['×', ICON.mul, 'op', '乘'], N('4'), N('5'), N('6'), ['−', ICON.sub, 'op', '減'], N('1'), N('2'), N('3'), ['+', ICON.add, 'op', '加'], N('0'), N('00'), N('.'), ['=', ICON.eq, 'op eq', '等於']]);
@@ -297,16 +283,17 @@
     const put = (box, i, txt) => {
       const s = el('i', (Sci.isNum(t[i]) || t[i] === 'E' ? '' : 'o') + (comma.has(i) ? ' c' : ''), txt || Sci.face(t[i]));
       s.dataset.i = i; box.append(s);
-      if (c === i + 1 && !/^[CP]$/.test(t[i])) box.append(caretEl());
+      if (c === i + 1 && !/^[CP⅟]$/.test(t[i])) box.append(caretEl());
     };
     // 小格子：還沒填時顯示虛線框
     const slot = (cls, i, end, fill) => {
       const s = el('span', cls);
-      if (c === i && i > 0 && /^([CP^])$/.test(t[i - 1])) s.append(caretEl());
+      if (c === i && i > 0 && /^[CP^⅟]$/.test(t[i - 1])) s.append(caretEl());
       if (end > i) fill(s, i, end); else { const h = el('i', 'ph'); h.dataset.i = i; s.append(h); }
       return s;
     };
     function atom(box, i, end) {
+      while (t[i] === '√' && i < end) put(box, i++);
       if (!Sci.isOpen(t[i])) { for (; i < end; i++) put(box, i); return; }
       let j = i, d = 0;
       do { if (Sci.isOpen(t[j])) d++; else if (t[j] === ')') d--; j++; } while (d && j < end);
@@ -315,6 +302,11 @@
     }
     function run(box, i, end) {
       while (i < end) {
+        if (t[i] === '⅟') { // 幾分之一：1 在上、分母在下
+          const e = Sci.powEnd(t, i + 1), w = el('span', 'fr');
+          put(w, i, '1'); w.append(slot('', i + 1, e, run)); box.append(w);
+          i = e; continue;
+        }
         let j = Sci.atomEnd(t, i);
         if (j === i) {
           if (i && Sci.OPS.has(t[i]) && !Sci.OPS.has(t[i - 1])) box.append(el('wbr'));
@@ -391,7 +383,7 @@
         const v = xval();
         if (v) X.ans = { n: String(v.n), d: String(v.d) };
         X.fresh = false; X.live = 0;
-        X.t = k === 'back' ? X.t : Sci.OPS.has(k) || /^([!%²³]|⁻¹)$/.test(k) ? ['Ans'] : [];
+        X.t = k === 'back' ? X.t : Sci.OPS.has(k) || /^[!%²³⅟]$/.test(k) ? ['Ans'] : [];
         if (k === 'back') X.ans = old.ans;
         X.c = X.t.length;
       }

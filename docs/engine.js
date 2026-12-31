@@ -85,18 +85,19 @@
   }
 
   // 去掉尾端還沒打完的符號，讓「12+」也能即時預覽
-  function trim(s) { return s.replace(/[+−×÷^CP√(]+$/, ''); }
+  function trim(s) { return s.replace(/[+−×÷^CP√(⅟]+$/, ''); }
   // 是否真的是一個算式（不只是一個數字）
-  const isCalc = s => /[+−×÷^CP%√]/.test(trim(s).replace(/^−/, ''));
+  const isCalc = s => /[+−×÷^CP%√⅟]/.test(trim(s).replace(/^−/, ''));
 
   // ans：上一次按 = 的精確值，避免 1÷3= 之後 ×3 變成 0.999…
   function evaluate(src, ans) {
     const s = trim(src);
     let i = 0;
     if (!s) return null;
+    const lead = /^⅟*/.exec(s)[0].length; // 對上一題答案取倒數時，也要用精確值
     function primary() {
-      if (i === 0 && ans && s.startsWith(ans.s) && !/[\d.E]/.test(s[ans.s.length] || '')) {
-        i = ans.s.length;
+      if (i === lead && ans && s.startsWith(ans.s, lead) && !/[\d.E]/.test(s[lead + ans.s.length] || '')) {
+        i = lead + ans.s.length;
         return { n: BigInt(ans.n), d: BigInt(ans.d) };
       }
       const c = s[i];
@@ -106,7 +107,7 @@
         if (s[i] === ')') i++;
         return v;
       }
-      if (c === '√') { i++; return sqrt(primary()); }
+      if (c === '√') { i++; return sqrt(s[i] === '⅟' ? unary().v : primary()); }
       if (c === 'π') { i++; return R('3.14159265358979323846'); }
       const m = /^(?:\d+\.?\d*|\.\d+)(?:E[+-]\d+)?/.exec(s.slice(i));
       if (!m) throw new Error('算式不完整');
@@ -119,6 +120,7 @@
       return { v, pct };
     }
     function unary() {
+      if (s[i] === '⅟') { i++; return { v: div({ n: 1n, d: 1n }, unary().v), pct: false }; }
       if (s[i] === '−' && !(i === 0 && ans && s.startsWith(ans.s))) {
         i++;
         const u = unary();
@@ -140,7 +142,7 @@
         const c = s[i];
         if (c === '×') { i++; a = { v: mul(a.v, comb().v) }; }
         else if (c === '÷') { i++; a = { v: div(a.v, comb().v) }; }
-        else if (c && /[\d.(√π]/.test(c)) a = { v: mul(a.v, comb().v) };
+        else if (c && /[\d.(√π⅟]/.test(c)) a = { v: mul(a.v, comb().v) };
         else return a;
       }
     }
@@ -170,6 +172,21 @@
       return done();
     }
     if (s.length >= 200) return { s, c };
+    if (k === '⅟') {
+      const more = /^[\d.]*/.exec(Rt)[0]; // 游標在數字中間時，先移到數字後面
+      if (more && n) return input(s, c + more.length, k);
+      if (!value) return p === 'C' || p === 'P' ? { s, c } : { s: L + k + Rt, c: c + 1 };
+      let a = L.length;
+      while (L[a - 1] === '%') a--;
+      if (L[a - 1] === ')') { let d = 0; do { a--; if (L[a] === ')') d++; else if (L[a] === '(') d--; } while (d && a > 0); }
+      else if (L[a - 1] === 'π') a--;
+      else a -= /(?:\d+\.?\d*|\.\d+)(?:E[+-]?\d*)?$/.exec(L.slice(0, a))[0].length;
+      while (L[a - 1] === '√') a--;
+      // 剛打的是 1：直接變成「1 / 空格」，等著輸入分母
+      const x = L.slice(a);
+      L = L.slice(0, a) + k + (x === '1' ? '' : x);
+      return done();
+    }
     if (/^\d+$/.test(k)) {
       if (/[)%π]/.test(p)) L += '×';
       if (/E/.test(n) || n.length >= 30) return { s, c };
@@ -194,7 +211,7 @@
       else if (k[0] === '−') { if (p !== '−' && p !== '√') L = /[+CP]/.test(p) ? L.slice(0, -1) + k : L + k; }
       else {
         const base = L.replace(/[+−×÷^CP]+$/, '');
-        if (!base || /[(√]$/.test(base)) return { s, c };
+        if (!base || /[(√⅟]$/.test(base)) return { s, c };
         L = base + k;
       }
     }
