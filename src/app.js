@@ -646,8 +646,14 @@
     $('th').setAttribute('aria-label', `主題：${name}，按一下切換`);
     if (native && native.theme) native.theme(bg, id !== 'dark'); // APK 的狀態列跟著換色
   }
+  // iOS 26 起狀態列是取畫面頂端的顏色，而且只在頂端有固定元素出現或消失時才重新取色：放一條同色細條再移除
+  function resample() {
+    const d = el('div', 'tint');
+    document.body.append(d);
+    setTimeout(() => d.remove(), 300);
+  }
   drawTheme();
-  $('th').onclick = () => { closeAll(); theme = (theme + 1) % THEME.length; save('theme', THEME[theme][0]); drawTheme(); toast(THEME[theme][1]); };
+  $('th').onclick = () => { closeAll(); theme = (theme + 1) % THEME.length; save('theme', THEME[theme][0]); drawTheme(); resample(); toast(THEME[theme][1]); };
 
   $('shade').onclick = $('sx').onclick = closeAll;
   // Android 返回鍵
