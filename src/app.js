@@ -631,6 +631,24 @@
       if (isU()) for (const f of fav) item(`常用：${UNITS[f[0]][f[1]][0]} → ${UNITS[f[0]][f[2]][0]}`, () => { S.u = f.slice(); keep(); drawConv(); });
     }
   };
+  /* ---------- 主題：右上角按一下換下一個（底色要和 index.html 開頭那段一致） ---------- */
+  const THEME = [
+    ['moon', '月光石', '#f9f9fb', '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.8v1.6M12 19.6v1.6M2.8 12h1.6M19.6 12h1.6M5.5 5.5l1.1 1.1M17.4 17.4l1.1 1.1M5.5 18.5l1.1-1.1M17.4 6.6l1.1-1.1"/>'],
+    ['dark', '黑曜石', '#141416', '<path d="M20 14.2A8.2 8.2 0 0 1 9.8 4a8.2 8.2 0 1 0 10.2 10.2z"/>'],
+    ['tea', '奶茶', '#f7efe5', '<path d="M5.5 8h13l-1.4 12.5H6.9zM4.5 8h15M12 8l1.6-5.5h2.6"/><path d="M9.7 16.8v.01M12.2 17.4v.01M14.6 16.6v.01M11 14.4v.01M13.6 14.2v.01" stroke-width="2.4"/>']
+  ];
+  let theme = Math.max(0, THEME.findIndex(t => t[0] === load('theme', '')));
+  function drawTheme() {
+    const [id, name, bg, icon] = THEME[theme];
+    document.documentElement.dataset.theme = id;
+    document.querySelector('meta[name=theme-color]').content = bg;
+    $('th').innerHTML = svg(icon);
+    $('th').setAttribute('aria-label', `主題：${name}，按一下切換`);
+    if (native && native.theme) native.theme(bg, id !== 'dark'); // APK 的狀態列跟著換色
+  }
+  drawTheme();
+  $('th').onclick = () => { closeAll(); theme = (theme + 1) % THEME.length; save('theme', THEME[theme][0]); drawTheme(); toast(THEME[theme][1]); };
+
   $('shade').onclick = $('sx').onclick = closeAll;
   // Android 返回鍵
   window.onBack = () => { if (closeAll()) return true; if (S.page !== 'calc') { show('calc'); return true; } return false; };
