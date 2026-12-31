@@ -1,0 +1,47 @@
+# 手動打包 APK。金鑰與密碼只放在 GitHub Secrets（KEYSTORE_B64、KEYSTORE_PASS），不進 repo。
+name: 打包 APK
+on: workflow_dispatch
+permissions:
+  contents: write
+concurrency: apk
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 檢查金鑰是否已設定
+        env:
+          B64: ${{ secrets.KEYSTORE_B64 }}
+          PASS: ${{ secrets.KEYSTORE_PASS }}
+        run: |
+          if [ -z "$B64" ] || [ -z "$PASS" ]; then echo "::error::請先在 Settings → Secrets and variables → Actions 新增 KEYSTORE_B64 和 KEYSTORE_PASS"; exit 1; fi
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node --test test/*.js
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - name: 打包並簽章
+        working-directory: android
+        env:
+          B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+        run: |
+          export KEYSTORE="$RUNNER_TEMP/calc.jks"
+          trap 'rm -f "$KEYSTORE"' EXIT
+          printf %s "$B64" | tr -d '[:space:]' | base64 -d > "$KEYSTORE"
+          gradle --no-daemon assembleRelease
+      - name: 確認和舊版是同一把金鑰
+        run: |
+          S=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+          cert() { "$S" verify --print-certs "$1" | grep -m1 -i 'certificate SHA-256' | awk '{print $NF}'; }
+          NEW=android/app/build/outputs/apk/release/app-release.apk
+          A=$(cert docs/calculator.apk); B=$(cert "$NEW")
+          if [ -z "$B" ] || [ "$A" != "$B" ]; then echo "::error::金鑰和 1.3 版不同，手機無法直接覆蓋更新，已停止"; exit 1; fi
+          cp "$NEW" docs/calculator.apk
+      - name: 更新 docs/calculator.apk
+        run: |
+          git config user.name github-actions; git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add docs/calculator.apk
+          git commit -m "打包 APK" && git push

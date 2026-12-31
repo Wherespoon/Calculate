@@ -13,6 +13,10 @@ Android 安裝檔：[docs/calculator.apk](docs/calculator.apk)
 Settings → Pages → Source 選 **Deploy from a branch**，資料夾選 **/docs**。之後推送就會自動更新。
 
 ## 打包 APK
+GitHub → Actions →「打包 APK」→ Run workflow，會更新 `docs/calculator.apk`。需先在 Settings → Secrets and variables → Actions 設定 `KEYSTORE_B64`（calc.jks 的 base64）和 `KEYSTORE_PASS`。
+
+自己在電腦上打包：
+
 需要 Android SDK 34。金鑰不放在 repo：
 
     cd android
