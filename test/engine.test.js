@@ -1,5 +1,5 @@
 const test = require('node:test'), assert = require('assert');
-const { Engine: E } = require('../docs/engine.js'), { Bot } = require('../docs/bot.js');
+const { Engine: E } = require('../src/engine.js'), { Bot } = require('../src/bot.js');
 const ev = s => E.fmt(E.evaluate(s));
 const type = keys => { let o = { s: '', c: 0 }; for (const k of keys) o = E.input(o.s, o.c, k); return o.s; };
 test('運算', () => {
@@ -34,4 +34,7 @@ test('幾分之一', () => {
   assert.strictEqual(E.fmt(E.evaluate('⅟' + a.s, a)), '1.5');
   const K = '1 2 0 . + − × ÷ ^ ^2 √ π % () ⅟ back'.split(' ');
   for (let n = 0; n < 20000; n++) { let o = { s: '', c: 0 }; for (let i = 0; i < 12; i++) o = E.input(o.s, o.c, K[Math.random() * K.length | 0]); try { E.evaluate(o.s); } catch (e) { assert.ok(!/有誤|不完整|格式/.test(e.message) && e.constructor === Error, o.s + ' ' + e); } }
+});
+test('自選鍵：立方、000、組合排列', () => {
+  for (const [k, r] of [['5 ^3', '125'], ['2 000', '2000'], ['000 5', '5'], ['5 C 2', '10'], ['2 × 5 P 2', '40'], ['2 ^ 5 C 2', '1024'], ['− 5 C 2', '−10'], ['1 ÷ 4 C 2', '0.166666666666667']]) assert.strictEqual(ev(type(k.split(' '))), r, k);
 });

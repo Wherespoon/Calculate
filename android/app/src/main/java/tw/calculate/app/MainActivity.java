@@ -17,7 +17,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         web = new WebView(this);
-        web.setBackgroundColor(0xffe9edf2);
+        web.setBackgroundColor(0xfff9f9fb);
         web.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);

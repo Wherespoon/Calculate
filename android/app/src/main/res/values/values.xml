@@ -2,9 +2,10 @@
     <string name="app_name">計算器</string>
     <style name="App" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
-        <item name="android:statusBarColor">#005dab</item>
+        <item name="android:statusBarColor">@color/bg</item>
+        <item name="android:windowLightStatusBar">true</item>
         <item name="android:navigationBarColor">@color/bg</item>
         <item name="android:windowLightNavigationBar" xmlns:tools="http://schemas.android.com/tools" tools:targetApi="27">true</item>
     </style>
-    <color name="bg">#e9edf2</color>
+    <color name="bg">#f9f9fb</color>
 </resources>

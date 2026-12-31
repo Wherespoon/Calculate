@@ -2,7 +2,8 @@
 
 基礎計算＋工程計算＋單位換算＋貨幣換算（臺灣銀行牌告匯率）。無廣告、無追蹤，純 HTML/CSS/JS，沒有外部套件。
 
-- `docs/`：網頁應用（PWA），APK 也使用同一份檔案
+- `src/`：原始碼，修改這裡；改完執行 `npm install`（第一次）和 `npm run build`
+- `docs/`：網頁應用（PWA），`index.html` 由建置產生，APK 也使用同一份檔案
 - `android/`：APK 外殼（WebView）
 - 匯率：手機每天向 FinMind 開放資料 API 抓一次臺灣銀行牌告匯率，離線時沿用上次資料
 - 測試：`node --test test/*.js`

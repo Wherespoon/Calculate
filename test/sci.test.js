@@ -1,5 +1,5 @@
 const test = require('node:test'), assert = require('assert');
-const { Sci: S } = require('../docs/sci.js');
+const { Sci: S } = require('../src/sci.js');
 const type = keys => { let o = { t: [], c: 0 }; for (const k of keys.split(' ')) o = S.input(o.t, o.c, k); return o.t; };
 const ev = (keys, o) => S.fmt(S.evaluate(type(keys), o), o && o.eng);
 const all = (list, o) => { for (const [k, r] of list) assert.strictEqual(ev(k, o), r, k); };

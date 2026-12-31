@@ -57,7 +57,8 @@
   const group = s => s.replace(/^(−?)(\d+)/, (m, a, b) => a + b.replace(/\B(?=(\d{3})+$)/g, ','));
 
   // 按下當下就反應（不等 click），並支援多指快速連打
-  function bindKeys(box, fn) {
+  // hold：有 data-f 的自選鍵長按時呼叫；它先回傳「還原這次按鍵」的函式
+  function bindKeys(box, fn, hold) {
     const held = new Map();
     box.addEventListener('pointerdown', e => {
       const b = e.target.closest('[data-k]');
@@ -66,7 +67,9 @@
       b.classList.add('on');
       const h = { b, t: Date.now() };
       held.set(e.pointerId, h);
+      const long = hold && b.dataset.f && hold(+b.dataset.f);
       fn(b.dataset.k);
+      if (long) h.d = setTimeout(long, 550);
       if (b.dataset.k === 'back') h.d = setTimeout(() => { h.i = setInterval(() => fn('back'), 60); }, 400);
     });
     const up = e => {
@@ -80,17 +83,17 @@
     addEventListener('pointercancel', up);
     box.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b && e.detail === 0) fn(b.dataset.k); });
   }
+  const face = (s, f) => { if (f[0] === '<') s.innerHTML = f; else s.textContent = f; };
   function pad(box, keys) {
-    for (const [k, face, cls, name] of keys) {
+    for (const [k, f, cls, name] of keys) {
       const b = el('button', 'key ' + (cls || '')), s = el('span');
       b.dataset.k = k;
       if (name) b.setAttribute('aria-label', name);
-      if (face[0] === '<') s.innerHTML = face; else s.textContent = face;
+      face(s, f);
       b.append(s); box.append(b);
     }
   }
   const N = k => [k, k];
-  pad($('padc'), [['C', 'C', 'op', '清除'], ['()', '( )', 'op', '括號'], ['%', '%', 'op'], ['÷', ICON.div, 'op', '除'], N('7'), N('8'), N('9'), ['×', ICON.mul, 'op', '乘'], N('4'), N('5'), N('6'), ['−', ICON.sub, 'op', '減'], N('1'), N('2'), N('3'), ['+', ICON.add, 'op', '加'], N('0'), N('00'), N('.'), ['=', ICON.eq, 'op eq', '等於']]);
   pad($('padv'), [N('7'), N('8'), N('9'), ['back', ICON.back, 'op', '刪除'], N('4'), N('5'), N('6'), ['swap', ICON.swap, 'op', '對調'], N('1'), N('2'), N('3'), ['calc', ICON.calc, 'op', '用計算機計算'], N('0'), N('00'), N('.'), ['C', 'C', 'op', '清除']]);
 
   /* ---------- 計算機 ---------- */
@@ -147,7 +150,6 @@
       return drawCalc();
     }
     const old = grab();
-    if (k === 'more') { $('ext').hidden = !$('ext').hidden; drawCalc(); return; }
     if (k === 'C') { S.s = ''; S.c = 0; S.ans = null; S.live = 0; S.fresh = false; }
     else if (k === '=') {
       if (!S.s) return;
@@ -165,7 +167,9 @@
       // 剛按完 =：打數字就開新算式，打運算子就接著算
       if (S.fresh && S.c === S.s.length && /^(\d+|\.|√|π)$/.test(k)) { S.s = ''; S.c = 0; S.ans = null; }
       S.fresh = false;
-      const o = E.input(S.s, S.c, k);
+      const nk = k === 'nCk' ? 'C' : k === 'nPk' ? 'P' : '';
+      const o = E.input(S.s, S.c, nk || k);
+      if (nk && o.s === S.s && o.s[o.c - 1] !== nk) toast(`先輸入 n，再按 ${nk}，最後輸入 k`);
       S.s = o.s; S.c = o.c;
       if (!S.s) { S.live = 0; S.ans = null; }
       remember();
@@ -174,8 +178,35 @@
     keep(); drawCalc();
   }
   bindKeys($('padc'), calcKey);
-  bindKeys($('tools'), calcKey);
-  bindKeys($('ext'), calcKey);
+
+  /* 最上排左邊三顆可自選：長按，或從右上角選單更換 */
+  const CP = c => `<i class="cp">${c}<i class="st"><i>n</i><i>k</i></i></i>`;
+  const FK = { '√': ['√', '根號'], '^': ['xʸ', 'x 的 y 次方'], '⅟': ['<i class="fr"><i>1</i><i>x</i></i>', '分數，x 分之 1'], '^2': ['x²', '平方'], '^3': ['x³', '立方'], π: ['π', '圓周率'], nCk: [CP('C'), '組合'], nPk: [CP('P'), '排列'], '000': ['000', '三個 0'] };
+  const FD = ['√', '^', '⅟'];
+  let fk = load('fk', FD);
+  if (!Array.isArray(fk) || fk.length !== 3 || !fk.every(k => FK[k])) fk = FD.slice();
+  function drawFk() {
+    fk.forEach((k, i) => { const b = $('padt').children[i]; if (b.dataset.k === k) return; b.dataset.k = k; b.setAttribute('aria-label', FK[k][1]); face(b.firstElementChild, FK[k][0]); });
+  }
+  function pickFk(i) {
+    sheet('自選按鍵');
+    const set = f => { fk = f; save('fk', fk); drawFk(); };
+    fk.forEach((k, j) => { const b = el('button', j === i ? 'on' : ''); b.setAttribute('aria-label', `第 ${j + 1} 鍵：${FK[k][1]}`); face(b, FK[k][0]); b.onclick = () => pickFk(j); $('sc').append(b); });
+    for (const k of Object.keys(FK)) {
+      const b = el('button', fk[i] === k ? 'on' : ''), f = el('span', 'ff'), at = fk.indexOf(k);
+      face(f, FK[k][0]); b.append(f, FK[k][1]);
+      if (at >= 0) b.append(el('small', '', `第 ${at + 1} 鍵`));
+      // 選到別顆正在用的，就兩顆對調
+      b.onclick = () => { const n = fk.slice(); if (at >= 0) n[at] = n[i]; n[i] = k; set(n); pickFk(i); };
+      $('sl').append(b);
+    }
+    const r = el('button', '', '恢復預設'); r.onclick = () => { set(FD.slice()); pickFk(i); }; $('sl').append(r);
+  }
+  drawFk();
+  bindKeys($('padt'), calcKey, i => {
+    const o = grab(), un = S.un.slice(), h = JSON.stringify(hist);
+    return () => { Object.assign(S, o, { un }); hist = JSON.parse(h); err = ''; saveHist(); keep(); drawCalc(); pickFk(i); };
+  });
 
   // 點算式移動游標
   $('scr').addEventListener('click', e => {
@@ -261,7 +292,7 @@
   function drawFn() {
     FN.forEach((f, i) => {
       const b = $('padf').children[i], s = b.firstElementChild;
-      if (f[2]) { b.dataset.k = two ? f[2] : f[0]; const q = two ? f[3] : f[1]; if (q[0] === '<') s.innerHTML = q; else s.textContent = q; if (f[4] && !two) b.setAttribute('aria-label', f[4]); else b.removeAttribute('aria-label'); }
+      if (f[2]) { b.dataset.k = two ? f[2] : f[0]; const q = two ? f[3] : f[1]; face(s, q); if (f[4] && !two) b.setAttribute('aria-label', f[4]); else b.removeAttribute('aria-label'); }
       if (f[0] === 'deg') { s.textContent = X.deg ? 'DEG' : 'RAD'; b.setAttribute('aria-label', '角度單位：' + (X.deg ? '度' : '弧度')); }
       b.classList.toggle('hi', !!(two && (f[0] === '2nd' || f[2] === 'eng' && X.eng)));
     });
@@ -590,6 +621,7 @@
     const item = (t, f) => { const b = el('button', '', t); b.onclick = () => { closeAll(); f(); }; m.append(b); };
     if (S.page === 'calc') {
       item('複製結果', () => copy(result()));
+      item('自選按鍵', () => pickFk(0));
       item('清除全部記憶', () => { hist = []; S.live = 0; S.un = []; saveHist(); keep(); drawCalc(); toast('已清除記憶'); });
     } else if (S.page === 'sci') {
       item('複製結果', () => copy(xres()));
@@ -624,6 +656,10 @@
   inset(); addEventListener('resize', inset);
 
   show(S.page);
-  if (S.page !== 'cur') setTimeout(refresh, 800);
-  if (!native && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+  // 匯率與離線快取都等畫面開好、閒下來再做，不跟第一次載入搶網路
+  const later = () => {
+    if (S.page !== 'cur') setTimeout(refresh, 2000);
+    if (!native && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+  };
+  if (document.readyState === 'complete') later(); else addEventListener('load', later);
 })();

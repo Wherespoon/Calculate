@@ -126,23 +126,23 @@
         const u = unary();
         return { v: { n: -u.v.n, d: u.v.d }, pct: u.pct };
       }
-      const b = postfix();
+      const b = comb();
       if (s[i] === '^') { i++; return { v: pow(b.v, unary().v), pct: false }; }
       return b;
     }
-    // C、P 比乘除先算：1÷49C6 = 1÷(49C6)
+    // C、P 的 n、k 寫在右上、右下的小格子，結合得最緊：2^5C2 = 2^(5C2)、−5C2 = −(5C2)
     function comb() {
-      let a = unary();
-      while (s[i] === 'C' || s[i] === 'P') { const p = s[i++] === 'P'; a = { v: choose(a.v, unary().v, p) }; }
+      let a = postfix();
+      while (s[i] === 'C' || s[i] === 'P') { const p = s[i++] === 'P'; a = { v: choose(a.v, postfix().v, p) }; }
       return a;
     }
     function term() {
-      let a = comb();
+      let a = unary();
       for (;;) {
         const c = s[i];
-        if (c === '×') { i++; a = { v: mul(a.v, comb().v) }; }
-        else if (c === '÷') { i++; a = { v: div(a.v, comb().v) }; }
-        else if (c && /[\d.(√π⅟]/.test(c)) a = { v: mul(a.v, comb().v) };
+        if (c === '×') { i++; a = { v: mul(a.v, unary().v) }; }
+        else if (c === '÷') { i++; a = { v: div(a.v, unary().v) }; }
+        else if (c && /[\d.(√π⅟]/.test(c)) a = { v: mul(a.v, unary().v) };
         else return a;
       }
     }
@@ -191,7 +191,7 @@
       if (/[)%π]/.test(p)) L += '×';
       if (/E/.test(n) || n.length >= 30) return { s, c };
       if (n === '0') { if (/^0+$/.test(k)) return { s, c }; L = L.slice(0, -1); }
-      if (!n && k === '00') k = '0';
+      if (!n && /^0+$/.test(k)) k = '0';
       L += k;
     } else if (k === '.') {
       const after = /^\d*\.?/.exec(Rt)[0];
