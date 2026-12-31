@@ -49,6 +49,28 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:6px 6px calc
 .key.eq span{color:#fff;background:linear-gradient(#1b7acb,#005dab 60%,#00529a);border-color:#00529a;border-top-color:#5aa6e2}
 @media(max-height:600px){.key span{font-size:26px}#expr{font-size:34px}#res{height:40px;line-height:40px;font-size:30px}#pv{height:32px}#tools{height:42px}}
 
+/* 工程計算 */
+#sd{flex:27 1 0;min-height:0;background:#fff;border:1px solid var(--ln);border-radius:6px;display:flex;flex-direction:column;margin-bottom:7px;overflow:hidden}
+#sm{flex:none;height:26px;padding:0 14px;display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700;color:var(--b)}
+#ss{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 14px;text-align:right}
+#se{margin-top:auto;font-size:32px;line-height:1.25;overflow-wrap:break-word;min-height:1.25em;font-variant-numeric:tabular-nums}
+#se.m{font-size:26px}#se.s{font-size:21px}
+#se i{font-style:normal;white-space:pre-wrap}#se .o{color:var(--b)}
+#se .c:after{content:","}
+#sr{flex:none;height:46px;line-height:46px;padding:0 14px;text-align:right;font-size:32px;color:#5b6675;overflow:hidden;white-space:nowrap;font-variant-numeric:tabular-nums}
+#sr.f{color:var(--tx);font-weight:600}
+#sr.l1{font-size:25px}#sr.l2{font-size:19px}#sr.er{color:#c21a2c;font-size:18px;font-weight:400}
+#padf{flex:28 1 0;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:8px}
+#padf .key,#padf .key span{border-radius:9px}
+#padf .key span{bottom:4px;font-size:18px;font-weight:600;color:var(--b)}
+#padf .key.on span{transform:translateY(3px)}
+#padf .key svg{width:24px;height:24px;stroke-width:2.2}
+#padf .key.hi span{background:var(--b);color:#fff;border-color:var(--bd)}
+#pads{flex:45 1 0;gap:7px}
+#pads .key span{font-size:28px;bottom:5px}
+#pads .key.op svg{width:29px;height:29px}
+@media(max-height:600px){#sm{height:20px}#se{font-size:25px}#sr{height:34px;line-height:34px;font-size:25px}#padf .key span{font-size:15px}#pads .key span{font-size:22px}}
+
 #conv .pad{flex:0 0 50%}
 #form{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:space-evenly;padding:0 4px 6px}
 #kind{display:flex;background:#d6dde5;border-radius:9px;padding:3px}

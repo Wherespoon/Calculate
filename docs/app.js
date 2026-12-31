@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  const $ = id => document.getElementById(id), E = window.Engine, DAY = 864e5;
+  const $ = id => document.getElementById(id), E = window.Engine, Sci = window.Sci, DAY = 864e5;
   const native = window.Native; // 只有 APK 內才有
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 儲存空間不可用時仍可計算 */ } };
@@ -15,9 +15,10 @@
     swap: svg('<path d="M4.5 10a8 8 0 0 1 14-3.5M19 2.5v4.5h-4.5M19.5 14a8 8 0 0 1-14 3.5M5 21.5V17h4.5"/>'),
     calc: svg('<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7.5h7"/><path d="M9 12.5v.01M12 12.5v.01M15 12.5v.01M9 16.5v.01M12 16.5v.01M15 16.5v.01" stroke-width="2.4"/>', 't'),
     ruler: svg('<g transform="rotate(-45 12 12)"><rect x="2" y="8" width="20" height="8" rx="1.5"/><path d="M6 8v3M10 8v4M14 8v3M18 8v4"/></g>'),
+    wrench: svg('<path d="M20.6 7.1a5.2 5.2 0 0 1-6.9 5.9l-6.6 6.6a1.9 1.9 0 0 1-2.7-2.7l6.6-6.6a5.2 5.2 0 0 1 5.9-6.9l-3 3 .7 3 3 .7z"/>'),
     back: '<svg viewBox="0 0 24 24" class="er"><path d="M9 5h10.5A1.5 1.5 0 0 1 21 6.5v11a1.5 1.5 0 0 1-1.5 1.5H9l-6-7zM11.5 9.5l5 5M16.5 9.5l-5 5"/></svg>'
   };
-  const TITLE = { calc: '計算器', unit: '單位換算', cur: '貨幣換算' };
+  const TITLE = { calc: '計算器', sci: '工程計算', unit: '單位換算', cur: '貨幣換算' };
 
   /* ---------- 狀態（每按一鍵就存，只保留一天） ---------- */
   const now = Date.now();
@@ -257,6 +258,131 @@
     function use() { err = ''; closeAll(); keep(); drawCalc(); }
   }
 
+  /* ---------- 工程計算（狀態與記憶都獨立，不影響基礎計算） ---------- */
+  let X = load('sci', {}), xh = load('scih', []).filter(h => now - h.t < DAY), xe = '', two = false;
+  if (!X.at || now - X.at > DAY) X = { deg: X.deg, eng: X.eng };
+  X = Object.assign({ deg: true, eng: false, t: [], c: 0, ans: null, fresh: false, live: 0, un: [] }, X, { deg: X.deg !== false, eng: !!X.eng });
+  const keepX = () => { X.at = Date.now(); save('sci', X); };
+  const saveXh = () => { xh = xh.filter(h => Date.now() - h.t < DAY).slice(0, 200); save('scih', xh); };
+  // 每個鍵：[按鍵, 字面, 2nd 按鍵, 2nd 字面, 讀音]
+  const FN = [['2nd', '2nd'], ['deg', ''], ['undo', svg('<path d="M4 5v6h6M4.5 11C6.5 8 9.5 6.5 12.5 6.5c4 0 7 2.5 7.5 6.5"/>'), 0, 0, '復原'], ['Ans', 'Ans', 0, 0, '上一個答案'], ['back', ICON.back, 0, 0, '刪除'],
+    ['sin(', 'sin', 'asin(', 'sin⁻¹'], ['cos(', 'cos', 'acos(', 'cos⁻¹'], ['tan(', 'tan', 'atan(', 'tan⁻¹'], ['ln(', 'ln', 'e^', 'eˣ'], ['log(', 'log', '10^', '10ˣ'],
+    ['²', 'x²', '³', 'x³'], ['^', 'xʸ', 'root', 'ˣ√y'], ['sqrt(', '√', 'cbrt(', '³√'], ['!', 'n!', 'log2(', 'log₂'], ['⁻¹', '1/x', 'abs(', '|x|'],
+    ['π', 'π', 'sinh(', 'sinh'], ['e', 'e', 'cosh(', 'cosh'], ['E', 'EXP', 'tanh(', 'tanh'], ['C', 'nCr', 'mod', 'mod'], ['P', 'nPr', 'eng', 'ENG']];
+  pad($('padf'), FN.map(f => [f[0], f[1], '', f[4]]));
+  pad($('pads'), [['AC', 'C', 'op', '清除'], ['()', '( )', 'op', '括號'], ['%', '%', 'op'], ['÷', ICON.div, 'op', '除'], N('7'), N('8'), N('9'), ['×', ICON.mul, 'op', '乘'], N('4'), N('5'), N('6'), ['−', ICON.sub, 'op', '減'], N('1'), N('2'), N('3'), ['+', ICON.add, 'op', '加'], N('0'), N('00'), N('.'), ['=', ICON.eq, 'op eq', '等於']]);
+  function drawFn() {
+    FN.forEach((f, i) => {
+      const b = $('padf').children[i], s = b.firstElementChild;
+      if (f[2]) { b.dataset.k = two ? f[2] : f[0]; s.textContent = two ? f[3] : f[1]; }
+      if (f[0] === 'deg') { s.textContent = X.deg ? 'DEG' : 'RAD'; b.setAttribute('aria-label', '角度單位：' + (X.deg ? '度' : '弧度')); }
+      b.classList.toggle('hi', !!(two && (f[0] === '2nd' || f[2] === 'eng' && X.eng)));
+    });
+  }
+  const xval = () => { try { return Sci.evaluate(X.t, X); } catch (e) { return null; } };
+  const xres = () => { const v = xval(); return v ? Sci.fmt(v, X.eng) : ''; };
+  // 算式轉文字：數字加千分位
+  const xtext = t => t.map(Sci.face).join('').replace(/E−/g, 'E-').replace(/\d+(\.\d*)?/g, (m, a, i, s) => (s[i - 1] === '.' || /E-?$/.test(s.slice(0, i)) || /log$/.test(s.slice(0, i)) ? m : group(m)));
+  function drawSci() {
+    const box = document.createDocumentFragment(), t = X.t, cur = el('span'), comma = new Set(); cur.id = 'cur';
+    for (let i = 0; i < t.length; i++) {
+      if (!Sci.isNum(t[i])) continue;
+      let j = i; while (/^\d$/.test(t[j] || '')) j++;
+      if (!(t[i - 1] === 'E' || t[i - 2] === 'E')) for (let q = j - 3; q > i; q -= 3) comma.add(q - 1);
+      while (Sci.isNum(t[j])) j++;
+      i = j - 1;
+    }
+    for (let i = 0; i <= t.length; i++) {
+      if (i === X.c && !X.fresh) box.append(cur);
+      if (i === t.length) break;
+      if (i && Sci.OPS.has(t[i]) && t[i - 1] !== 'E' && !Sci.OPS.has(t[i - 1])) box.append(el('wbr'));
+      const s = el('i', (Sci.isNum(t[i]) || t[i] === 'E' ? '' : 'o') + (comma.has(i) ? ' c' : ''), Sci.face(t[i])); s.dataset.i = i; box.append(s);
+    }
+    const x = $('se'), len = xtext(t).length;
+    x.textContent = ''; x.append(box); x.className = len > 38 ? 's' : len > 17 ? 'm' : '';
+    if (X.c === t.length) $('ss').scrollTop = 1e6;
+    const r = $('sr'), v = xe || (X.fresh || Sci.isCalc(t) ? group(xres()) : '');
+    r.textContent = v && !xe ? '= ' + v : v;
+    r.className = xe ? 'er' : (X.fresh ? 'f ' : '') + (v.length > 21 ? 'l2' : v.length > 16 ? 'l1' : '');
+    $('sm').textContent = '';
+    $('sm').append(el('span', '', X.deg ? 'DEG 度' : 'RAD 弧度'), el('span', '', X.eng ? 'ENG 工程記號' : ''));
+    $('padf').children[2].style.opacity = X.un.length ? '' : .4;
+    drawFn();
+  }
+  function rememberX() {
+    if (!Sci.isCalc(X.t)) return;
+    const r = xres(), e = Sci.trim(X.t);
+    if (!r) return;
+    let h = X.live && xh.find(y => y.id === X.live);
+    if (!h && xh.some(y => y.r === r && y.e.join() === e.join() && y.deg === X.deg)) return;
+    if (!h) { h = { id: Date.now() + Math.random() }; X.live = h.id; xh.unshift(h); }
+    Object.assign(h, { e, r, t: Date.now(), deg: X.deg, a: e.includes('Ans') ? X.ans : null });
+    saveXh();
+  }
+  const grabX = () => ({ t: X.t, c: X.c, ans: X.ans, fresh: X.fresh, live: X.live });
+  const pushX = o => { X.un.push(o); if (X.un.length > 50) X.un.shift(); };
+  function sciKey(k) {
+    xe = '';
+    if (k === '2nd') { two = !two; return drawFn(); }
+    const old = grabX();
+    if (k === 'undo') { const o = X.un.pop(); if (o) Object.assign(X, o); }
+    else if (k === 'deg') { X.deg = !X.deg; if (!X.fresh) rememberX(); else X.live = 0; }
+    else if (k === 'eng') { X.eng = !X.eng; toast(X.eng ? '工程記號：開' : '工程記號：關'); }
+    else if (k === 'AC') { X.t = []; X.c = 0; X.live = 0; X.fresh = false; }
+    else if (k === '=') {
+      if (X.fresh || !X.t.length) return;
+      try {
+        const v = Sci.evaluate(X.t, X);
+        if (!v) return;
+        rememberX();
+        pushX(old);
+        // 算式先留在畫面上，按下一個鍵時才把答案存進 Ans
+        X.live = 0; X.fresh = true; X.c = X.t.length;
+      } catch (e) { xe = e.message; }
+    } else {
+      if (X.fresh) { // 剛按完 =：運算子接著算，其他開新算式
+        const v = xval();
+        if (v) X.ans = { n: String(v.n), d: String(v.d) };
+        X.fresh = false; X.live = 0;
+        X.t = k === 'back' ? X.t : Sci.OPS.has(k) || /^([!%²³]|⁻¹)$/.test(k) ? ['Ans'] : [];
+        if (k === 'back') X.ans = old.ans;
+        X.c = X.t.length;
+      }
+      const o = Sci.input(X.t, X.c, k);
+      X.t = o.t; X.c = o.c;
+      if (!X.t.length) X.live = 0;
+      rememberX();
+      if (two) two = false;
+    }
+    if (k !== 'undo' && k !== '=' && old.t.join() !== X.t.join()) pushX(old);
+    keepX(); drawSci();
+  }
+  bindKeys($('padf'), sciKey);
+  bindKeys($('pads'), sciKey);
+  function caret(box, n, y0, x0) {
+    let best = n, d = Infinity;
+    for (const t of box.querySelectorAll('i')) for (const r of t.getClientRects()) {
+      const dy = y0 < r.top ? r.top - y0 : y0 > r.bottom ? y0 - r.bottom : 0;
+      for (const [x, j] of [[r.left, 0], [r.right, 1]]) { const q = dy * 1000 + Math.abs(x0 - x); if (q < d) { d = q; best = +t.dataset.i + j; } }
+    }
+    return best;
+  }
+  $('ss').addEventListener('click', e => { X.c = caret($('se'), X.t.length, e.clientY, e.clientX); X.fresh = false; keepX(); drawSci(); });
+  function showSciHist() {
+    saveXh(); sheet('工程計算記憶（保留一天）');
+    const L = $('sl');
+    if (!xh.length) return L.append(el('div', 'em', '還沒有記憶。輸入算式就會自動記下，不用按 =。'));
+    for (const h of xh) {
+      const row = el('div', 'h'), mid = el('div'), x = el('button', 'hx', '✕');
+      const trig = h.e.some(y => /^a?(sin|cos|tan)\($/.test(y));
+      const a = el('button', 'he', xtext(h.e) + (trig ? `　${h.deg ? 'DEG' : 'RAD'}` : '')), b = el('button', 'hr', '= ' + group(h.r));
+      a.onclick = b.onclick = () => { pushX(grabX()); X.t = h.e.slice(); X.c = X.t.length; X.deg = h.deg; if (h.a) X.ans = h.a; X.fresh = false; X.live = 0; xe = ''; closeAll(); keepX(); drawSci(); };
+      x.setAttribute('aria-label', '刪除這筆');
+      x.onclick = () => { xh = xh.filter(y => y !== h); saveXh(); showSciHist(); };
+      mid.append(a, b); row.append(el('time', '', clock(h.t)), mid, x); L.append(row);
+    }
+  }
+
   /* ---------- 單位與貨幣 ---------- */
   const isU = () => S.page === 'unit';
   const KIND = ['現金買入', '即期買入', '現金賣出', '即期賣出'];
@@ -391,16 +517,17 @@
   function show(p) {
     closeAll(); S.page = p;
     $('title').textContent = TITLE[p];
-    $('calc').hidden = p !== 'calc'; $('conv').hidden = p === 'calc';
+    $('calc').hidden = p !== 'calc'; $('sci').hidden = p !== 'sci'; $('conv').hidden = p === 'calc' || p === 'sci';
     const a = $('act');
-    a.innerHTML = p === 'calc' ? ICON.hist : p === 'unit' ? ICON.star : ICON.re;
-    a.setAttribute('aria-label', p === 'calc' ? '計算記憶' : p === 'unit' ? '加入常用' : '更新匯率');
+    a.innerHTML = p === 'calc' || p === 'sci' ? ICON.hist : p === 'unit' ? ICON.star : ICON.re;
+    a.setAttribute('aria-label', p === 'calc' || p === 'sci' ? '計算記憶' : p === 'unit' ? '加入常用' : '更新匯率');
     keep();
-    if (p === 'calc') drawCalc(); else { drawKind(); drawConv(); }
+    if (p === 'calc') drawCalc(); else if (p === 'sci') drawSci(); else { drawKind(); drawConv(); }
     if (p === 'cur') refresh();
   }
   $('act').onclick = () => {
     if (S.page === 'calc') return showHist();
+    if (S.page === 'sci') return showSciHist();
     if (S.page === 'cur') return refresh(true);
     const had = fav.some(same);
     fav = had ? fav.filter(f => !same(f)) : [S.u.slice(), ...fav];
@@ -409,9 +536,9 @@
   $('nav').onclick = () => {
     closeAll(); $('shade').hidden = false;
     const d = $('drawer'); d.textContent = ''; d.append(el('b', '', '計算器'));
-    for (const p of ['calc', 'unit', 'cur']) {
+    for (const p of ['calc', 'sci', 'unit', 'cur']) {
       const b = el('button', S.page === p ? 'on' : '');
-      b.innerHTML = p === 'calc' ? ICON.calc : p === 'unit' ? ICON.ruler : svg('<circle cx="12" cy="12" r="9"/><path d="M15 8.5c-1-1.3-5.5-1.5-5.5 1s5.5 1.5 5.5 4-4.7 2.5-6 .8M12 5.5v13"/>');
+      b.innerHTML = p === 'calc' ? ICON.calc : p === 'sci' ? ICON.wrench : p === 'unit' ? ICON.ruler : svg('<circle cx="12" cy="12" r="9"/><path d="M15 8.5c-1-1.3-5.5-1.5-5.5 1s5.5 1.5 5.5 4-4.7 2.5-6 .8M12 5.5v13"/>');
       b.append(p === 'calc' ? '基礎計算' : TITLE[p]); b.onclick = () => show(p); d.append(b);
     }
     d.classList.add('on');
@@ -423,6 +550,9 @@
     if (S.page === 'calc') {
       item('複製結果', () => copy(result()));
       item('清除全部記憶', () => { hist = []; S.live = 0; S.un = []; saveHist(); keep(); drawCalc(); toast('已清除記憶'); });
+    } else if (S.page === 'sci') {
+      item('複製結果', () => copy(xres()));
+      item('清除工程計算記憶', () => { xh = []; X.live = 0; X.un = []; saveXh(); keepX(); drawSci(); toast('已清除記憶'); });
     } else {
       item('複製換算結果', () => copy($('v' + (1 - (isU() ? S.ua : S.ca))).textContent.replace(/,/g, '')));
       if (isU()) for (const f of fav) item(`常用：${UNITS[f[0]][f[1]][0]} → ${UNITS[f[0]][f[2]][0]}`, () => { S.u = f.slice(); keep(); drawConv(); });
@@ -439,6 +569,7 @@
     if (e.key === 'Escape') return closeAll();
     if (!$('shade').hidden || (e.key === 'Enter' && document.activeElement !== document.body)) return;
     const k = KEYS[e.key] || e.key;
+    if (S.page === 'sci') { if (/^(\d|[.+−×÷^%=!C]|\(\)|back)$/.test(k)) { e.preventDefault(); sciKey(k === 'C' ? 'AC' : k); } return; }
     if (S.page === 'calc' ? /^(\d|[.+−×÷^%=C]|\(\)|back)$/.test(k) : /^(\d|[.C]|back)$/.test(k)) { e.preventDefault(); (S.page === 'calc' ? calcKey : convKey)(k); }
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { saveHist(); if (S.page === 'cur') refresh(); } });

@@ -201,5 +201,5 @@
     return done();
   }
 
-  root.Engine = { R, add, sub, mul, div, fmt, evaluate, input, isCalc, trim };
+  root.Engine = { R, add, sub, mul, div, pow, choose, num, fromFloat, fmt, evaluate, input, isCalc, trim };
 })(typeof window === 'undefined' ? module.exports : window);
