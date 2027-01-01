@@ -346,5 +346,11 @@
   } }, conv);
   PG.cur = Object.assign({ icon: ICON.re, name: '更新匯率', draw() { drawKind(); drawConv(); refresh(); }, act() { refresh(true); } }, conv);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && S.page === 'cur') refresh(); });
+  // iPhone、iPad 的啟動圖：加入主畫面時，系統會讀取符合這支手機尺寸的圖
+  if ('standalone' in navigator && !navigator.standalone) {
+    const w = Math.min(screen.width, screen.height), h = Math.max(screen.width, screen.height), l = el('link');
+    l.rel = 'apple-touch-startup-image'; l.href = `splash/${w}x${h}x${devicePixelRatio}.png`;
+    document.head.append(l);
+  }
   setTimeout(refresh, 2000);
 })();

@@ -323,7 +323,7 @@
     document.querySelector('meta[name=theme-color]').content = bg;
     $('th').innerHTML = svg(icon);
     $('th').setAttribute('aria-label', `主題：${name}，按一下切換`);
-    if (native && native.theme) native.theme(bg, id !== 'dark'); // APK 的狀態列跟著換色
+    if (native && native.theme) setTimeout(() => native.theme(bg, id !== 'dark'), $('sp') && !$('sp').hidden ? 300 : 0); // APK 的狀態列跟著換色；等啟動畫面淡出再換
   }
   // iOS 26 起狀態列是取畫面頂端的顏色，而且只在頂端有固定元素出現或消失時才重新取色：放一條同色細條再移除
   function resample() {
@@ -361,6 +361,9 @@
   window.App = { $, E, el, svg, ICON, S, DAY, N, load, save, keep, toast, closeAll, sheet, copy, group, clock, bindKeys, face, pad, layout, caret, push, grab, show, PG, FK, FD, drawFk, drawCalc, saveHist, remember,
     H: { get hist() { return hist; }, set hist(v) { hist = v; }, get fk() { return fk; }, set fk(v) { fk = v; }, set err(v) { err = v; } } };
   show(S.page);
+  // 啟動畫面：畫好後停一下就淡出，全程都可以按鍵
+  if ($('sp').hidden) $('sp').remove();
+  else { setTimeout(() => $('sp').classList.add('go'), 280); setTimeout(() => $('sp').remove(), 620); }
   // 首頁已經可以用了，才載入其他頁面與離線快取
   requestAnimationFrame(() => setTimeout(more));
   const later = () => { if (!native && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js'); };

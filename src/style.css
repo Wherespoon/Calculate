@@ -78,6 +78,11 @@ i.c:after{content:","}
 #menu{position:fixed;right:max(6px,calc(50vw - 254px));top:calc(var(--top) + 6px);min-width:200px;max-height:70vh;overflow-y:auto;background:var(--up);border-radius:18px;box-shadow:0 0 0 1px var(--hl),var(--pop);z-index:6;padding:6px}
 #menu button{display:block;width:100%;min-height:46px;padding:0 14px;text-align:left;border-radius:12px}
 #menu button:active,#drawer button:active{background:var(--on)}
+/* 啟動畫面：奶油底、底部一道圓弧。不攔截點按，淡出時就能按鍵 */
+#sp{position:fixed;top:0;left:0;right:0;bottom:0;padding-top:var(--top);background:#f7efe5;z-index:20;pointer-events:none;overflow:hidden;transition:opacity .3s ease-out}
+#sp:before{content:"";position:absolute;left:-30%;right:-30%;bottom:-62vw;height:100vw;border-radius:50%;background:#efe2d1}
+#sp svg{position:absolute;left:50%;top:var(--y,50%);width:132px;height:132px;margin:-66px;stroke-width:0;filter:drop-shadow(0 10px 22px #5a381c26);transition:transform .3s ease-out}
+#sp.go{opacity:0}#sp.go svg{transform:scale(1.14)}
 /* 狀態列取色用的細條，和頁面同色，看不出來 */
 .tint{position:fixed;top:0;left:0;right:0;height:16px;background:var(--bg);z-index:99;pointer-events:none}
 #toast{position:fixed;left:50%;top:calc(var(--top) + 66px);transform:translate(-50%,-14px);background:var(--tx);color:var(--bg);border-radius:20px;padding:9px 18px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .15s,transform .15s;z-index:9;white-space:nowrap}
