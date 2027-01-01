@@ -21,8 +21,8 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         web = new WebView(this);
-        // 啟動畫面的奶油色；網頁開好後會呼叫 theme() 換成主題色
-        paint(0xfff7efe5, true);
+        // 啟動畫面的米白色；網頁開好後會呼叫 theme() 換成主題色
+        paint(0xfffcf9e6, true);
         web.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);

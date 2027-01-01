@@ -7,5 +7,5 @@
         <item name="android:navigationBarColor">@color/bg</item>
         <item name="android:windowLightNavigationBar" xmlns:tools="http://schemas.android.com/tools" tools:targetApi="27">true</item>
     </style>
-    <color name="bg">#f7efe5</color>
+    <color name="bg">#fcf9e6</color>
 </resources>
