@@ -1,0 +1,70 @@
+/* 首頁以外的頁面與彈出清單，跟著 more.js 一起載入 */
+/* 工程計算 */
+#sd{flex:27 1 0}
+#sm{flex:none;height:26px;padding:0 14px;display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700;color:var(--b)}
+#ss{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 14px;text-align:right}
+#se{margin-top:auto;font-size:32px;line-height:1.25;overflow-wrap:break-word;min-height:1.25em;font-variant-numeric:tabular-nums}
+#se.m{font-size:26px}#se.s{font-size:21px}
+#se i{white-space:pre-wrap}#se .o{color:var(--b)}
+#sr{flex:none;height:46px;line-height:46px;padding:0 14px;text-align:right;font-size:32px;color:var(--mu);overflow:hidden;white-space:nowrap;font-variant-numeric:tabular-nums}
+#sr.f{color:var(--tx);font-weight:600}
+#sr.l1{font-size:25px}#sr.l2{font-size:19px}#sr.er{color:var(--er);font-size:18px;font-weight:400}
+#padf{flex:28 1 0}
+#pads{flex:45 1 0}
+#pads .key span{font-size:27px}
+#pads .key.op svg{width:28px;height:28px}
+@media(max-height:600px){#sm{height:20px}#se{font-size:25px}#sr{height:34px;line-height:34px;font-size:25px}#pads .key span{font-size:22px}}
+
+#conv .pad{flex:0 0 50%}
+#form{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:space-evenly;padding:0 4px 6px}
+#kind{display:flex;background:var(--seg);border-radius:12px;padding:3px}
+#kind:empty{display:none}
+#kind button{flex:1;height:34px;border-radius:9px;font-size:14px;color:var(--mu)}
+#kind .on{background:var(--up);color:var(--b);font-weight:700;box-shadow:var(--sh)}
+#form label{font-size:16px;margin-bottom:-6px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.u,.v{height:48px;border:1px solid var(--ln);border-radius:var(--r);background:var(--pan);overflow:hidden;white-space:nowrap}
+.u{font-size:18px;padding:0 8px;text-overflow:ellipsis;box-shadow:var(--sh);background:var(--up)}
+.u:active{background:var(--on)}
+.v{font-size:20px;text-align:right;padding:0 10px;font-variant-numeric:tabular-nums}
+.v.s{font-size:13px;letter-spacing:-.3px;padding:0 7px}
+.v.on{border:2px solid var(--b)}
+.v #cur{margin-left:1px}
+#note{text-align:right;font-size:14px;line-height:1.55;min-height:3.1em}
+#sheet{position:fixed;left:0;right:0;bottom:0;top:calc(var(--top) + 56px);max-width:520px;margin:0 auto;background:var(--bg);z-index:6;border-radius:20px 20px 0 0;display:flex;flex-direction:column}
+#sh{display:flex;align-items:center;padding:6px 6px 6px 18px;border-bottom:1px solid var(--ln)}
+#st{flex:1;font-size:18px}
+#sx{width:46px;height:46px;font-size:20px;color:var(--mu)}
+#sc{flex:none;display:flex;gap:8px;overflow-x:auto;padding:10px 12px;scrollbar-width:none}
+#sc::-webkit-scrollbar{display:none}
+#sc:empty{display:none}
+#sc button{flex:none;height:36px;padding:0 15px;border-radius:18px;background:var(--up);box-shadow:0 0 0 1px var(--hl),var(--sh);color:var(--b);font-weight:600;font-size:15px}
+.ff{width:54px;flex:none;color:var(--b);font-weight:600;font-size:19px}
+#sc .on{background:var(--f);color:var(--ft)}
+#sl{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:calc(var(--bot) + 10px)}
+#sl>button{display:flex;align-items:center;width:100%;min-height:52px;padding:6px 18px;text-align:left;border-bottom:1px solid var(--hl)}
+#sl>button.on{color:var(--b);font-weight:700}
+#sl small{margin-left:auto;color:var(--mu);font-size:14px;font-weight:400}
+.h{display:flex;align-items:center;border-bottom:1px solid var(--hl);padding:6px 4px 6px 10px}
+.h div{flex:1;min-width:0;text-align:right}
+.h div button{display:block;width:100%;text-align:right;overflow-wrap:break-word;padding:5px 6px}
+.h .he{color:var(--mu);font-size:16px}.h .hr{font-size:23px;color:var(--b);font-weight:600}
+.h time{font-size:13px;color:var(--mu);width:44px;flex:none}
+.h .hx{width:42px;height:48px;color:var(--mu);flex:none}
+.em{padding:40px 20px;text-align:center;color:var(--mu)}
+#big{position:fixed;left:6px;right:6px;top:calc(var(--top) + 62px);height:62%;max-width:508px;margin:0 auto;background:var(--bg);border-radius:20px;box-shadow:0 0 0 1px var(--hl),var(--pop);z-index:6;display:flex;flex-direction:column;overflow:hidden}
+#bh{flex:none;display:flex;align-items:center;justify-content:space-between;padding-left:14px;font-weight:700;border-bottom:1px solid var(--ln)}
+#bx{width:46px;height:46px;font-size:20px;color:var(--mu)}
+#bl{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;display:flex;flex-direction:column}
+#bl button:first-child{margin-top:auto}
+#bl button{flex:none;display:flex;align-items:center;gap:8px;min-height:48px;padding:8px 14px;border-bottom:1px solid var(--hl);color:var(--mu);font-size:19px;text-align:right;font-variant-numeric:tabular-nums}
+#bl time{font-size:13px;flex:none}
+#bl div{flex:1;min-width:0;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:2px 8px}
+#bl span,#bl b{overflow-wrap:break-word;white-space:nowrap}
+#bl b{font-weight:600}
+#bl .on{background:var(--sel);color:var(--tx)}
+#bl .on b{color:var(--b)}
+#bb{flex:none;display:flex;gap:8px;padding:8px;border-top:1px solid var(--ln)}
+#bb button{flex:1;height:48px;border-radius:12px;font-weight:700;background:var(--btn);color:var(--b)}
+#bb #bo{flex:1.7;background:var(--f);color:var(--ft)}
+#sl button:active{background:var(--on)}

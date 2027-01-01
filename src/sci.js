@@ -2,14 +2,10 @@
 // 四則與整數次方沿用 engine.js 的精確分數；三角、對數等才用浮點，結果顯示 12 位有效數字。
 (function (root) {
   'use strict';
-  const E = root.Engine || require('./engine.js').Engine;
+  const E = root.Engine || require('./engine.js').Engine, P = root.Sci || require('./parts.js').Sci;
   const PI = E.R('3.14159265358979323846'), EU = E.R('2.71828182845904523536'), ONE = { n: 1n, d: 1n }, ZERO = { n: 0n, d: 1n };
   const abs = v => ({ n: v.n < 0n ? -v.n : v.n, d: v.d }), int = x => ({ n: BigInt(x), d: 1n });
-  const FACE = { 'asin(': 'sin⁻¹(', 'acos(': 'cos⁻¹(', 'atan(': 'tan⁻¹(', 'cbrt(': '³√(', 'sqrt(': '√(', 'log2(': 'log₂(', root: 'ˣ√', mod: ' mod ' };
-  const face = t => FACE[t] || t;
-  const OPS = new Set(['+', '−', '×', '÷', '^', 'C', 'P', 'mod', 'root']);
-  const POST = new Set(['!', '%', '²', '³', '⁻¹']);
-  const isNum = t => /^[\d.]$/.test(t || ''), isOpen = t => /\($/.test(t || ''), isConst = t => t === 'π' || t === 'e' || t === 'Ans';
+  const { face, OPS, POST, isNum, isOpen, isConst, atomEnd, combEnd, powEnd } = P;
   const isVal = t => isNum(t) || t === ')' || POST.has(t) || isConst(t);
 
   // 分母太長時收斂到 40 位有效數字，避免一直乘下去超出範圍
@@ -177,28 +173,6 @@
     return v;
   }
 
-  // 排版用：從 i 開始的一個項目到哪裡結束（數字、常數、括號，含後面的 ! ² 等）
-  function atomEnd(t, i) {
-    let j = i;
-    while (t[j] === '√') j++;
-    const from = j;
-    if (isOpen(t[j])) { let d = 0; do { if (isOpen(t[j])) d++; else if (t[j] === ')') d--; j++; } while (d && j < t.length); }
-    else if (isConst(t[j])) j++;
-    else {
-      while (isNum(t[j])) j++;
-      if (j > from && t[j] === 'E') { j++; if (/^[+−-]$/.test(t[j] || '')) j++; while (isNum(t[j])) j++; }
-    }
-    if (j === from) return i;
-    while (POST.has(t[j])) j++;
-    return j;
-  }
-  function combEnd(t, i) { let j = atomEnd(t, i); while (j > i && (t[j] === 'C' || t[j] === 'P')) j = atomEnd(t, j + 1); return j; }
-  function powEnd(t, i) {
-    while (t[i] === '−' || t[i] === '⅟') i++;
-    const j = combEnd(t, i);
-    return j > i && (t[j] === '^' || t[j] === 'root') ? powEnd(t, j + 1) : j;
-  }
-
   // 顯示：一般最多 12 位有效數字（15 位內的整數完整顯示）；eng 為工程記號，指數固定是 3 的倍數
   function fmt(v, eng) {
     if (!eng || v.n === 0n) return v.d === 1n && abs(v).n < 10n ** 15n ? E.fmt(v) : E.fmt(v, 12);
@@ -278,5 +252,5 @@
     return done();
   }
 
-  root.Sci = { evaluate, input, fmt, isCalc, trim, face, isNum, isOpen, OPS, atomEnd, combEnd, powEnd };
+  root.Sci = Object.assign({}, P, { evaluate, input, fmt, isCalc, trim });
 })(typeof window === 'undefined' ? module.exports : window);
