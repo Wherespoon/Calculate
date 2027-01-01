@@ -4,6 +4,7 @@
 
 - `src/`：原始碼，修改這裡；改完執行 `npm install`（第一次）和 `npm run build`
 - `tools/splash.py`：產生 iPhone、iPad 的啟動圖 `docs/splash/`（改了啟動畫面才需要重跑）
+- `tools/icons.py`：產生網頁與 Android 的桌面圖示
 - `docs/`：網頁應用（PWA），APK 也使用同一份檔案。`index.html`（首頁）、`more.*.js`（其他頁面，首頁顯示後才載入）、`sw.js` 由建置產生，不要直接改；首頁壓縮後請維持在 14 KB 內，第一次開啟才會快
 - `android/`：APK 外殼（WebView）
 - 匯率：手機每天向 FinMind 開放資料 API 抓一次臺灣銀行牌告匯率，離線時沿用上次資料

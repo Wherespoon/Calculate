@@ -21,7 +21,7 @@ html = html.replace('<link rel="stylesheet" href="style.css">', () => `<style>${
   .replace('</body>', () => `<script>${core}</script>\n</body>`)
   .replace(/<!--[\s\S]*?-->/g, '').replace(/\n\s*/g, '\n');
 out('index.html', html);
-out('sw.js', rd('sw.js').replace('__VER__', 'calc-' + hash(html + more)).replace('__MORE__', name));
+out('sw.js', rd('sw.js').replace('__VER__', 'calc-' + hash(html + more + fs.readFileSync(`${__dirname}/docs/manifest.webmanifest`))).replace('__MORE__', name));
 const size = zlib.gzipSync(html).length;
 console.log('index.html', size, 'bytes gzip;', name, zlib.gzipSync(more).length);
 if (size > 14000) console.log('※ 首頁超過 14 KB，第一次開啟會多一趟來回');
